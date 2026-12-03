@@ -16,6 +16,24 @@ boots the ISO three times (BIOS, UEFI, UEFI with Secure Boot and Microsoft
 keys enrolled) and waits for the installer to report ready on the serial
 console. Serial logs land in `out/test/`.
 
+### Screenshots of the desktop
+
+The budget run (`make budget`, and the budget job in CI) can also take
+screenshots of the installed desktop:
+
+```sh
+python3 tests/budget/run_budget.py --disk out/test/klevix-installed.qcow2 --screenshots out/test/screenshots
+```
+
+They are taken in the same boot, only after the probe has printed its
+measurement, so they never change the numbers. The probe opens each view as
+the auto-login user (desktop, start menu, quick settings, Klevix Center,
+Settings), prints `KLEVIX-SHOT <name>` on the serial console, and the host
+saves QEMU's screen over QMP as `out/test/screenshots/NN-<name>.png`. If the
+virtual display offers it, the probe switches to 1920x1080 (else 1600x900)
+first. CI uploads them as the `screenshots` artifact. Test installs create
+`/etc/klevix/no-welcome`, so the Welcome app stays closed.
+
 ## QEMU on Windows (manual)
 
 Install QEMU for Windows (qemu.weilnetz.de), then from PowerShell in the repo:

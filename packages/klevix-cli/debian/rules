@@ -4,9 +4,12 @@
 %:
 	dh $@
 
-# The timer is enabled; the service only runs from the timer.
+# The timers are enabled and started; the services only run from them.
 override_dh_installsystemd:
-	dh_installsystemd --name=klevix-update-check
+	dh_installsystemd --name=klevix-update-check --no-start klevix-update-check.service
+	dh_installsystemd --name=klevix-update-check klevix-update-check.timer
+	dh_installsystemd --name=klevix-telemetry --no-start klevix-telemetry.service
+	dh_installsystemd --name=klevix-telemetry klevix-telemetry.timer
 
 override_dh_fixperms:
 	dh_fixperms

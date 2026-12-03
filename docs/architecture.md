@@ -56,4 +56,4 @@ pre-releases sort before the final release.
 | `klevix` CLI | `cli/` | `klevix-cli` |
 | Plasma look-and-feel, KWin, SDDM, Plymouth, GRUB theme | `desktop/` | `klevix-theme`, `klevix-plymouth`, `klevix-grub-theme` |
 | Start menu plasmoid | `desktop/startmenu/` | `klevix-startmenu` |
-| Klevix Center, Settings, Explorer, Welcome | `apps/<name>/` | one package each |
+| Klevix Center, Settings, Welcome (Explorer later) | `apps/<name>/`, shared `apps/klevix-ui/` | `klevix-apps` source, one binary package each |

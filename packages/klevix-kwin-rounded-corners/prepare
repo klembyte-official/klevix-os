@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Run by build/packages.sh in a copy of this directory: fetch the pinned
+# upstream KDE-Rounded-Corners release and refuse it if its checksum changed.
+# v0.11.0 is the newest release. Upstream builds it on Debian 13 (KWin 6.3)
+# in its CI and picks the KWin API at compile time from the KWin it finds, so
+# it targets the KWin in the build container (see debian/control).
+set -e
+version=0.11.0
+commit=66d7ce91a4f26062bba91bc7274ba85b6211391f
+sha256=ca9bce0f46c73be5bb11a3bdbbcd1893f7aa1460cfd515d3a15fbf34fa8118b1
+cache=/var/tmp/klevix-build/cache/upstream
+mkdir -p "$cache"
+tarball="$cache/kde-rounded-corners-$version-$commit.tar.gz"
+if [ ! -f "$tarball" ]; then
+    curl -fsSL -o "$tarball.tmp" "https://github.com/matinlotfali/KDE-Rounded-Corners/archive/$commit.tar.gz"
+    mv "$tarball.tmp" "$tarball"
+fi
+echo "$sha256  $tarball" | sha256sum -c --quiet
+mkdir -p upstream
+tar -xzf "$tarball" -C upstream --strip-components=1

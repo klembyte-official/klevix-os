@@ -24,10 +24,14 @@ RecordRegion=Meta+Shift+R
 [services][org.kde.plasma.emojier.desktop]
 _launch=Meta+.
 
-[services][org.kde.plasma-systemmonitor.desktop]
-_launch=Ctrl+Shift+Esc
+# Task Manager: the Performance page of Klevix Center. Service shortcuts name
+# the desktop file; "_launch" runs its Exec, any other key runs the
+# [Desktop Action <key>] of that file (here: klevix-center --page performance).
+# A missing desktop file is skipped by kglobalaccel, nothing else breaks.
+[services][org.klevix.center.desktop]
+performance=Ctrl+Shift+Esc
 
-[services][systemsettings.desktop]
+[services][org.klevix.settings.desktop]
 _launch=Meta+I
 
 [services][org.wezfurlong.wezterm.desktop]

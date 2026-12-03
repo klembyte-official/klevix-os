@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Klembyte
+// Administrators (the sudo group) install, update and remove Flatpak apps
+// from Klevix Center without a password prompt, as on other desktops.
+// Installing a downloaded bundle still asks (Klevix Center checks its
+// pinned SHA256 first).
+polkit.addRule(function (action, subject) {
+    var allowed = [
+        "org.freedesktop.Flatpak.app-install",
+        "org.freedesktop.Flatpak.runtime-install",
+        "org.freedesktop.Flatpak.app-update",
+        "org.freedesktop.Flatpak.runtime-update",
+        "org.freedesktop.Flatpak.app-uninstall",
+        "org.freedesktop.Flatpak.runtime-uninstall",
+        "org.freedesktop.Flatpak.appstream-update"
+    ];
+    if (allowed.indexOf(action.id) >= 0 && subject.active && subject.local && subject.isInGroup("sudo")) {
+        return polkit.Result.YES;
+    }
+});

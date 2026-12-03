@@ -1,0 +1,32 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+# The KWin and Qt the effect is compiled against (see debian/control), e.g.
+# kwin-dev 4:6.3.6-1+deb13u1 -> kwin-wayland (>= 4:6.3.6), (<< 4:6.4~).
+KWIN_VERSION := $(shell dpkg-query -W -f='$${Version}' kwin-dev)
+KWIN_UPSTREAM := $(shell echo '$(KWIN_VERSION)' | sed -e 's/-[^-]*$$//')
+KWIN_NEXT_MINOR := $(shell echo '$(KWIN_UPSTREAM)' | awk -F'[:.]' '{ printf "%s:%s.%d~", $$1, $$2, $$3 + 1 }')
+QT_PRIVATE_ABI := $(shell dpkg-query -W -f='$${Version}' qt6-base-private-dev | sed -e 's/^[0-9]*://' -e 's/[+~-].*//')
+
+%:
+	dh $@ --sourcedirectory=upstream --buildsystem=cmake
+
+# Wayland build only (KWIN_X11=OFF is upstream's default, stated for clarity).
+override_dh_auto_configure:
+	dh_auto_configure -- -DKWIN_X11=OFF -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+# Upstream's only test asks a running KWin over D-Bus whether it supports the effect.
+override_dh_auto_test:
+
+override_dh_auto_clean:
+
+override_dh_gencontrol:
+	test -n '$(KWIN_UPSTREAM)' && test -n '$(QT_PRIVATE_ABI)'
+	dh_gencontrol -- \
+		-Vkwin:Depends='kwin-wayland (>= $(KWIN_UPSTREAM)), kwin-wayland (<< $(KWIN_NEXT_MINOR)), qt6-base-private-abi (= $(QT_PRIVATE_ABI))'

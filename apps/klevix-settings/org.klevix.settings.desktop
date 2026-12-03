@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System settings
+Comment=Appearance, network, privacy, updates and more
+Icon=org.klevix.settings
+Exec=klevix-settings %U
+Terminal=false
+Categories=Qt;KDE;Settings;
+Keywords=settings;preferences;configuration;control panel;system;appearance;dark;light;accent;display;sound;bluetooth;network;wifi;firewall;remote desktop;power;apps;accounts;privacy;updates;accessibility;about;
+StartupNotify=true
+StartupWMClass=org.klevix.settings

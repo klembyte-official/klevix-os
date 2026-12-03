@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Show one desktop notification when the daily check finds updates (once per
+# new count, never while the count is 0, and never with "auto" updates, which
+# install by themselves).
+set -u
+
+pending=$(cat /var/lib/klevix/updates-pending 2>/dev/null || echo 0)
+case "$pending" in
+    '' | *[!0-9]*) exit 0 ;;
+esac
+state=${XDG_STATE_HOME:-$HOME/.local/state}/klevix
+if [ "$pending" -eq 0 ]; then
+    # Up to date again: the next batch of updates gets a notification.
+    rm -f "$state/notified-updates"
+    exit 0
+fi
+grep -qs '^mode=auto' /etc/klevix/updates.conf && exit 0
+
+mkdir -p "$state"
+[ "$(cat "$state/notified-updates" 2>/dev/null)" = "$pending" ] && exit 0
+echo "$pending" >"$state/notified-updates"
+
+if [ "$pending" -eq 1 ]; then
+    body="1 update is ready. Install it in Klevix Center when it suits you."
+else
+    body="$pending updates are ready. Install them in Klevix Center when it suits you."
+fi
+busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+    org.freedesktop.Notifications Notify 'susssasa{sv}i' \
+    "Klevix Center" 0 "org.klevix.center" "Updates are ready" "$body" \
+    0 1 "desktop-entry" s "org.klevix.center" 10000 >/dev/null 2>&1 || true

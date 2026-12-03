@@ -20,3 +20,9 @@ files/usr/share/fonts/klevix/* usr/share/fonts/klevix/
 files/etc/apt/apt.conf.d/60klevix-recommends etc/apt/apt.conf.d/
 files/usr/libexec/klevix/sync-efi-boot usr/libexec/klevix/
 files/etc/apt/apt.conf.d/91klevix-efi-boot etc/apt/apt.conf.d/
+files/etc/fonts/conf.d/60-klevix-space-grotesk.conf etc/fonts/conf.d/
+files/usr/lib/systemd/user/klevix-updates-notify.path usr/lib/systemd/user/
+files/usr/lib/systemd/user/klevix-updates-notify.service usr/lib/systemd/user/
+files/usr/libexec/klevix/notify-updates usr/libexec/klevix/
+files/usr/share/polkit-1/actions/com.klembyte.klevix.policy usr/share/polkit-1/actions/
+files/usr/share/polkit-1/rules.d/60-klevix-flatpak.rules usr/share/polkit-1/rules.d/

@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: klevix-theme
 Architecture: all
-Depends: ${misc:Depends}, klevix-icons, fonts-inter, breeze, breeze-cursor-theme, sddm, plasma-workspace, layer-shell-qt
+Depends: ${misc:Depends}, klevix-icons, fonts-inter, fonts-hack, breeze, breeze-cursor-theme, sddm, plasma-workspace, layer-shell-qt, qml6-module-qtquick-effects
 Description: The Klevix desktop look
  Colour schemes (dark by default, Spark Orange accent), the Klevix
  look-and-feel with a centred, floating taskbar, the wallpaper, login and

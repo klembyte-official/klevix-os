@@ -89,3 +89,110 @@ class RemoteDesktopTests(unittest.TestCase):
         from klevix_cli.remote_desktop import _rdp_rule_numbers
 
         self.assertEqual(_rdp_rule_numbers(UFW_NUMBERED), [2, 3, 6])
+
+    def test_lists_allowed_rdp_sources(self):
+        from klevix_cli.remote_desktop import _rdp_sources
+
+        status = (
+            "Status: active\n\n"
+            "To                         Action      From\n"
+            "--                         ------      ----\n"
+            "22/tcp                     ALLOW       192.168.0.0/16\n"
+            "3389/tcp                   ALLOW       192.168.0.0/16             # Remote desktop\n"
+            "3389/tcp                   ALLOW       203.0.113.7                # Remote desktop\n"
+            "3389/tcp (v6)              ALLOW       fe80::/10                  # Remote desktop\n"
+        )
+        self.assertEqual(_rdp_sources(status), ["192.168.0.0/16", "203.0.113.7", "fe80::/10"])
+
+
+class PrivacyTests(unittest.TestCase):
+    def test_config_defaults_to_off_and_round_trips(self):
+        from klevix_cli import privacy
+
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp) / "privacy.conf"
+            self.assertEqual(privacy.read_config(conf), {"telemetry": False, "crash_reports": False})
+            privacy.write_config({"telemetry": True, "crash_reports": False}, conf)
+            self.assertEqual(privacy.read_config(conf), {"telemetry": True, "crash_reports": False})
+            self.assertIn("crash-reports=off", conf.read_text())
+
+    def test_scrub_removes_personal_data(self):
+        from klevix_cli import privacy
+
+        text = privacy.scrub("#0 crash in /home/alice/.local/lib/x.so from 192.168.1.20 and fe80::1:2:3")
+        self.assertNotIn("alice", text)
+        self.assertNotIn("192.168.1.20", text)
+        self.assertNotIn("fe80::1:2:3", text)
+        self.assertIn("/home/USER/.local/lib/x.so", text)
+
+
+class UpdateSettingsTests(unittest.TestCase):
+    def test_update_mode_defaults_to_notify(self):
+        from klevix_cli.__main__ import read_update_mode
+
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp) / "updates.conf"
+            self.assertEqual(read_update_mode(conf), "notify")
+            conf.write_text("mode=auto\n")
+            self.assertEqual(read_update_mode(conf), "auto")
+            conf.write_text("mode=sometimes\n")
+            self.assertEqual(read_update_mode(conf), "notify")
+
+
+class FirewallTests(unittest.TestCase):
+    def test_reads_ufw_enabled_flag(self):
+        from klevix_cli.firewall import firewall_active
+
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp) / "ufw.conf"
+            conf.write_text("# comment\nENABLED=yes\nLOGLEVEL=low\n")
+            self.assertTrue(firewall_active(conf))
+            conf.write_text("ENABLED=no\n")
+            self.assertFalse(firewall_active(conf))
+            self.assertFalse(firewall_active(Path(tmp) / "missing"))
+
+
+class UpdateSafetyTests(unittest.TestCase):
+    def test_spots_klevix_packages_an_update_would_remove(self):
+        from klevix_cli.__main__ import removed_klevix_packages
+
+        simulation = (
+            "Inst kwin-wayland [4:6.3.6-1] (4:6.4.0-1 Debian:13)\n"
+            "Remv klevix-kwin-rounded-corners [1.0]\n"
+            "Remv klevix-desktop [1.0]\n"
+            "Remv libfoo1 [2.0]\n"
+        )
+        self.assertEqual(
+            removed_klevix_packages(simulation), ["klevix-kwin-rounded-corners", "klevix-desktop"]
+        )
+
+    def test_reads_store_app_lists_of_every_user(self):
+        from klevix_cli.__main__ import store_app_ids
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for user, text in (("ann", "com.example.Notes\n"), ("bob", "org.example.Paint\nbad id;rm\n")):
+                listing = Path(tmp) / user / ".local/share/klevix/store-apps"
+                listing.parent.mkdir(parents=True)
+                listing.write_text(text)
+            self.assertEqual(store_app_ids(Path(tmp)), {"com.example.Notes", "org.example.Paint"})
+
+
+class CrashReportTests(unittest.TestCase):
+    def test_signal_names(self):
+        from klevix_cli.privacy import signal_name
+
+        self.assertEqual(signal_name(11), "SIGSEGV")
+        self.assertEqual(signal_name("6"), "SIGABRT")
+        self.assertEqual(signal_name("SIGBUS"), "SIGBUS")
+        self.assertEqual(signal_name(None), "crash")
+
+    def test_scrub_compressed_ipv6_and_media_paths(self):
+        from klevix_cli import privacy
+
+        text = privacy.scrub(
+            "peer fe80::1 and 2001:db8::5 at /media/carol/usb and /run/media/carol/x 12:30:45"
+        )
+        self.assertNotIn("fe80::1", text)
+        self.assertNotIn("2001:db8::5", text)
+        self.assertNotIn("carol", text)
+        self.assertIn("12:30:45", text)

@@ -1,4 +1,6 @@
-# Lite mode: no blur, transparency or window animations.
+# Lite mode: no blur, transparency, window animations or rounded corners
+# (Breeze's own rounded title bar remains). Snap layouts stay on: they cost
+# nothing until Meta+Z opens them.
 [Plugins]
 blurEnabled=false
 contrastEnabled=false
@@ -8,3 +10,4 @@ scaleEnabled=false
 fadeEnabled=false
 maximizeEnabled=false
 windowapertureEnabled=false
+kwin4_effect_shapecornersEnabled=false

@@ -58,7 +58,9 @@ if [ "$phase" = 1 ]; then
         check klevix_widgets sh -c 'ls /usr/share/plasma/plasmoids/org.klevix.startmenu /usr/share/plasma/plasmoids/org.klevix.quicksettings /usr/share/plasma/plasmoids/org.klevix.taskview >/dev/null'
         check boot_menu_snapshots test -x /etc/grub.d/41_snapshots-btrfs
         check boot_splash sh -c 'plymouth-set-default-theme | grep -qx klevix'
-        check update_timer systemctl is-enabled klevix-update-check.timer
+        # The package enables the timer; test machines mask it (see autoinstall_vm.py)
+        # so it never takes the apt lock during the test.
+        check update_timer sh -c 'test -f /usr/lib/systemd/system/klevix-update-check.timer && test -L /etc/systemd/system/timers.target.wants/klevix-update-check.timer'
         check klevix_update klevix update
         check snapshot_taken sh -c 'klevix rollback | grep -q "pre .*klevix update"'
     )

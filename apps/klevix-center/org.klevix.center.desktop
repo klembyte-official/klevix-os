@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+[Desktop Entry]
+Type=Application
+Name=Klevix Center
+GenericName=Apps, updates and performance
+Comment=Get apps, keep Klevix up to date, and see what your PC is doing
+Exec=klevix-center
+Icon=org.klevix.center
+Categories=Qt;KDE;System;PackageManager;Monitor;
+Keywords=store;apps;install;updates;upgrade;task manager;performance;snapshots;rollback;account;
+StartupNotify=true
+StartupWMClass=org.klevix.center
+Actions=store;updates;performance;
+
+[Desktop Action store]
+Name=Store
+Exec=klevix-center --page store
+
+[Desktop Action updates]
+Name=Updates
+Exec=klevix-center --page updates
+
+[Desktop Action performance]
+Name=Task manager
+Exec=klevix-center --page performance

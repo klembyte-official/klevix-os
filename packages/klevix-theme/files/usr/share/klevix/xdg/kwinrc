@@ -11,10 +11,39 @@ blurEnabled=true
 contrastEnabled=true
 slidingpopupsEnabled=true
 windowviewEnabled=true
+kwin4_effect_shapecornersEnabled=true
+klevix-snap-layoutsEnabled=true
 
 [Effect-blur]
 BlurStrength=12
 NoiseStrength=2
+
+# Rounded corners on all four sides (klevix-kwin-rounded-corners). Plain
+# 14 px arcs like the rest of the shell, a faint light edge instead of the
+# Breeze outline, the decoration's own shadows, square corners when
+# maximized, tiled or full screen, and no active/inactive transition.
+[Round-Corners]
+Size=14
+InactiveCornerRadius=14
+UseSquircleShape=false
+AnimationDuration=0
+UseNativeDecorationShadows=true
+OutlineThickness=1
+InactiveOutlineThickness=1
+OutlineColor=255,255,255
+InactiveOutlineColor=255,255,255
+ActiveOutlineAlpha=28
+InactiveOutlineAlpha=18
+SecondOutlineThickness=0
+InactiveSecondOutlineThickness=0
+OuterOutlineThickness=0
+InactiveOuterOutlineThickness=0
+DisableRoundMaximize=true
+DisableOutlineMaximize=true
+DisableRoundTile=true
+DisableOutlineTile=true
+DisableRoundFullScreen=true
+DisableOutlineFullScreen=true
 
 [TabBox]
 LayoutName=thumbnail_grid

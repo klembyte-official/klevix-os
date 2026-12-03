@@ -371,6 +371,20 @@ PlasmoidItem {
                                       : root.updatesPending === 0 ? "Up to date" : "Update check pending"
                                 color: root.updatesPending > 0 ? root.spark : Kirigami.Theme.textColor
                                 font: Kirigami.Theme.smallFont
+                                Accessible.role: Accessible.Button
+                                Accessible.name: text + ", open updates in Klevix Center"
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { root.expanded = false; exec.run("setsid -f klevix-center --page updates") }
+                                }
+                            }
+                            PC3.ToolButton {
+                                text: "Task manager"
+                                icon.name: "speedometer"
+                                display: PC3.AbstractButton.TextBesideIcon
+                                font: Kirigami.Theme.smallFont
+                                onClicked: { root.expanded = false; exec.run("setsid -f klevix-center --page performance") }
                             }
                         }
                     }
@@ -411,10 +425,10 @@ PlasmoidItem {
                         Layout.columnSpan: 2
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
-                        QuickAction { text: "Screenshot"; iconName: "spectacle"; onTriggered: { root.expanded = false; exec.run("spectacle -r") } }
+                        QuickAction { text: "Screenshot"; iconName: "spectacle"; onTriggered: { root.expanded = false; exec.run("setsid -f spectacle -r") } }
                         QuickAction { text: "Game mode"; iconName: "input-gaming"; onTriggered: exec.run("klevix profile gaming") }
                         QuickAction { text: "Lock"; iconName: "system-lock-screen"; onTriggered: { root.expanded = false; session.lock() } }
-                        QuickAction { text: "Settings"; iconName: "preferences-system"; onTriggered: { root.expanded = false; exec.run("systemsettings") } }
+                        QuickAction { text: "Settings"; iconName: "preferences-system"; onTriggered: { root.expanded = false; exec.run("setsid -f klevix-settings") } }
                     }
                 }
                 Item { Layout.fillHeight: true }

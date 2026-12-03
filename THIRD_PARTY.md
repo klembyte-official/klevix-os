@@ -13,8 +13,11 @@ KWin, SDDM, Breeze, PySide6, cage and the rest) are covered by their own
 | live-build templates | `build/iso/bootloader/` (derived) | GPL-3.0-or-later | Debian live-build |
 | grub-btrfs 4.14 | `packages/grub-btrfs` (fetched at build, SHA256 pinned) | GPL-3.0 | Antynea and contributors; snapshot entries in the boot menu. Packaged without the grub-btrfsd daemon |
 | Win11-icon-theme | `packages/klevix-icons` (fetched at build, commit and SHA256 pinned) | GPL-3.0 | yeyushengfan258 and contributors; installed as the "Klevix" icon theme. Chosen over Fluent-icon-theme (GPL-3.0, about 20 times larger) and Colloid (GPL-3.0, a different style) |
+| KDE-Rounded-Corners 0.11.0 | `packages/klevix-kwin-rounded-corners` (fetched at build, commit and SHA256 pinned; compiled against Debian's KWin) | GPL-3.0 | Matin Lotfaliei and contributors; KWin effect that rounds all four window corners. Package pinned to the KWin minor release it was built for |
 | WezTerm 20240203 | `build/third-party.list` (Debian 12 package, SHA256 pinned, served from the Klevix repository) | MIT | GPU terminal. Ghostty has no Debian package; WezTerm's installs cleanly on trixie |
 
-Visual effects come from KWin itself (blur, Alt+Tab grid, overview); no
-third-party KWin scripts or effects are bundled yet. Any that are added get a
-row here with their licence.
+Visual effects come from KWin itself (blur, Alt+Tab grid, overview), plus
+KDE-Rounded-Corners above. The snap layouts picker (Meta+Z) is a Klevix KWin
+script, `packages/klevix-shell/kwin/scripts/klevix-snap-layouts`. Any other
+third-party KWin scripts or effects that are added get a row here with their
+licence.

@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: KDE-Rounded-Corners
+Source: https://github.com/matinlotfali/KDE-Rounded-Corners
+
+Files: upstream/*
+Copyright: 2015 Robert Metsäranta
+           Matin Lotfaliei and KDE-Rounded-Corners contributors
+License: GPL-3.0-or-later
+ Some source files carry GPL-2.0-or-later notices; the work as a whole is
+ distributed under GPL-3.0 (upstream LICENSE).
+
+Files: debian/* prepare
+Copyright: 2026 Klembyte
+License: GPL-3.0-or-later
+ On Debian systems, the full text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.

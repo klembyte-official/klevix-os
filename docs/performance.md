@@ -51,3 +51,12 @@ These Plasma helpers do not run unless switched on, to save memory:
 | xembedsniproxy | tray icons of old X11 programs (XEmbed) | `sudo touch /etc/klevix/legacy-tray-icons`, then sign in again |
 | gmenudbusmenuproxy | app menus for the Global Menu widget | `sudo touch /etc/klevix/global-menu`, then sign in again |
 | Baloo content indexing | searching inside files (file names are indexed) | System Settings > Search |
+
+## KWin effects and scripts
+
+Added effects must cost next to nothing at idle and are off in lite mode.
+
+| Effect or script | Idle cost | Lite mode |
+| --- | --- | --- |
+| Rounded corners (`kwin4_effect_shapecorners`) | One shader pass per window repaint, no timers; no transition between active and inactive windows | Off |
+| Snap layouts (`klevix-snap-layouts`, Meta+Z) | One global shortcut; the picker is created when opened and destroyed when closed | On, no animations |

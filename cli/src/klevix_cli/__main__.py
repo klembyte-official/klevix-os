@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
-from . import doctor, remote_desktop, snapshots, theme
+from . import doctor, firewall, privacy, remote_desktop, snapshots, theme
 from .common import (
     EXIT_CONFIRM,
     EXIT_FAILED,
@@ -32,6 +34,8 @@ APT_OPTS = [
     "-o", "APT::Install-Recommends=false",
 ]  # fmt: skip
 PENDING_FILE = Path("/var/lib/klevix/updates-pending")
+UPDATES_CONF = Path("/etc/klevix/updates.conf")
+UPDATE_MODES = ("notify", "auto")
 
 
 def count_pending() -> int:
@@ -42,6 +46,53 @@ def count_pending() -> int:
 def write_pending(count: int) -> None:
     PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
     PENDING_FILE.write_text(f"{count}\n")
+
+
+def removed_klevix_packages(simulation: str) -> list[str]:
+    """Klevix packages an `apt-get -s` run would remove."""
+    removed = []
+    for line in simulation.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] == "Remv" and fields[1].startswith("klevix-"):
+            removed.append(fields[1])
+    return removed
+
+
+def store_app_ids(homes: Path = Path("/home")) -> set[str]:
+    """Apps installed from the Klevix store (listed by Klevix Center per user).
+
+    They are updated only by Klevix Center, through a download checked
+    against the SHA256 the Klevix store pinned, never from their own remote.
+    """
+    ids: set[str] = set()
+    for listing in homes.glob("*/.local/share/klevix/store-apps"):
+        try:
+            for line in listing.read_text().splitlines():
+                if re.fullmatch(r"[A-Za-z0-9_.-]+", line.strip()):
+                    ids.add(line.strip())
+        except OSError:
+            continue
+    return ids
+
+
+def update_flatpaks(out: Output) -> None:
+    """Update Flathub apps and runtimes, leaving Klevix store apps to Klevix Center."""
+    skip = store_app_ids()
+    if not skip:
+        run(["flatpak", "update", "--noninteractive", "--system"], check=False)
+        return
+    listing = capture(["flatpak", "remote-ls", "--updates", "--system", "--columns=ref"])
+    refs = []
+    for line in listing.splitlines():
+        ref = line.strip()
+        parts = ref.split("/")
+        if len(parts) >= 2 and parts[1] not in skip:
+            refs.append(ref)
+    if refs:
+        run(["flatpak", "update", "--noninteractive", "--system", *refs], check=False)
+    out.event(
+        "info", f"{len(skip)} app(s) from the Klevix store are updated in Klevix Center (checked downloads)."
+    )
 
 
 def cmd_version(args, out: Output) -> int:
@@ -57,14 +108,69 @@ def cmd_version(args, out: Output) -> int:
     return EXIT_OK
 
 
+def read_update_mode(path: Path = UPDATES_CONF) -> str:
+    """'notify' (the default) or 'auto' (install updates by themselves)."""
+    try:
+        for line in path.read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "mode" and value.strip() in UPDATE_MODES:
+                return value.strip()
+    except OSError:
+        pass
+    return "notify"
+
+
+def update_status() -> dict:
+    """What Klevix Center and Settings show, readable without root."""
+    pending, checked = -1, ""
+    try:
+        pending = int(PENDING_FILE.read_text().strip())
+        stamp = datetime.fromtimestamp(PENDING_FILE.stat().st_mtime, tz=UTC)
+        checked = stamp.isoformat(timespec="seconds")
+    except (OSError, ValueError):
+        pass
+    return {
+        "pending": pending,
+        "checked": checked,
+        "mode": read_update_mode(),
+        "restart": Path("/run/reboot-required").exists(),
+    }
+
+
 def cmd_update(args, out: Output) -> int:
+    if args.status:
+        status = update_status()
+        if status["pending"] < 0:
+            text = "Not checked for updates yet."
+        else:
+            text = f"{status['pending']} update(s) available (mode: {status['mode']})."
+        out.event("update-status", text, **status)
+        return EXIT_OK
     require_root(sys.argv[1:])
-    if args.check:
+    if args.mode:
+        UPDATES_CONF.parent.mkdir(parents=True, exist_ok=True)
+        UPDATES_CONF.write_text(
+            f"# Klevix updates (klevix update --mode): notify or auto.\nmode={args.mode}\n"
+        )
+        text = (
+            "Updates install automatically after a snapshot; Klevix never restarts on its own."
+            if args.mode == "auto"
+            else "Klevix checks daily and tells you when updates are ready."
+        )
+        out.event("done", text, mode=args.mode)
+        return EXIT_OK
+    if args.check or args.scheduled:
         run(["apt-get", "update", "-q"], env=APT_ENV, check=False, quiet=True)
         pending = count_pending()
         write_pending(pending)
         out.event("pending", f"{pending} package update(s) available", count=pending)
-        return EXIT_OK
+        flatpaks = 0
+        if args.scheduled and shutil.which("flatpak"):
+            listing = capture(["flatpak", "remote-ls", "--updates", "--system", "--columns=application"])
+            flatpaks = len([line for line in listing.splitlines() if line.strip()])
+        if not (args.scheduled and read_update_mode() == "auto" and (pending or flatpaks)):
+            return EXIT_OK
+        out.step("Installing updates automatically (mode: auto)")
     pre = None
     if snapshots.available():
         out.step("Taking a snapshot of the system")
@@ -79,15 +185,24 @@ def cmd_update(args, out: Output) -> int:
     run(["dpkg", "--configure", "-a"], env=APT_ENV)
     out.step("Checking for updates")
     run(["apt-get", "update", "-q"], env=APT_ENV, check=False)
-    pending = capture(["apt-get", "-s", "-q", "full-upgrade"]).count("\nInst ")
+    simulation = capture(["apt-get", "-s", "-q", *APT_OPTS, "full-upgrade"])
+    pending = simulation.count("\nInst ")
     out.event("pending", f"{pending} package update(s)", count=pending)
+    removed = removed_klevix_packages(simulation)
+    if removed:
+        # Never let an update take the Klevix system apart (for example when a
+        # Debian update and a Klevix package briefly disagree on versions).
+        raise Failure(
+            "this update would remove " + ", ".join(removed) + "; nothing was changed. "
+            "Try again later, when the Klevix packages have caught up."
+        )
     if pending:
         out.step("Installing updates")
         run(["apt-get", "full-upgrade", "-y", "-q", *APT_OPTS], env=APT_ENV)
         run(["apt-get", "autoremove", "--purge", "-y", "-q"], env=APT_ENV)
     if shutil.which("flatpak"):
         out.step("Updating apps (Flatpak)")
-        run(["flatpak", "update", "--noninteractive", "--system"], check=False)
+        update_flatpaks(out)
     if pre is not None:
         snapshots.create("klevix update", kind="post", pre_number=pre)
     write_pending(0)
@@ -213,8 +328,22 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("version", help="show the Klevix version").set_defaults(func=cmd_version)
     p = sub.add_parser("update", help="take a snapshot, then update the system and apps")
-    p.add_argument("--check", action="store_true", help="only count the available updates")
+    what = p.add_mutually_exclusive_group()
+    what.add_argument("--check", action="store_true", help="only count the available updates")
+    what.add_argument("--status", action="store_true", help="show the last check, without root")
+    what.add_argument(
+        "--mode", choices=UPDATE_MODES, help="notify (default) or install updates automatically"
+    )
+    what.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)  # the daily timer
     p.set_defaults(func=cmd_update)
+    p = sub.add_parser("privacy", help="telemetry and crash reports (both off unless you opt in)")
+    p.add_argument("--telemetry", choices=["on", "off"])
+    p.add_argument("--crash-reports", choices=["on", "off"])
+    p.add_argument("--send", action="store_true", help=argparse.SUPPRESS)  # the daily timer
+    p.set_defaults(func=privacy.command)
+    p = sub.add_parser("firewall", help="firewall status, and SSH (local network, keys only) on or off")
+    p.add_argument("--ssh", choices=["on", "off"])
+    p.set_defaults(func=firewall.command)
     p = sub.add_parser("theme", help="dark or light, accent colour, lite mode")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument(

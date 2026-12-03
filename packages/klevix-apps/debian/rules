@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+DEB_HOST_GNU_TYPE ?= $(shell dpkg-architecture -qDEB_HOST_GNU_TYPE)
+BUILDDIR := obj-$(DEB_HOST_GNU_TYPE)
+APPS := klevix-center klevix-settings klevix-welcome
+
+%:
+	dh $@ --sourcedirectory=apps --buildsystem=cmake+ninja
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DKLEVIX_BRANDING_DIR=$(CURDIR)/desktop/branding/svg \
+		-DKLEVIX_BUILD_TESTS=OFF \
+		"-DKLEVIX_APPS=klevix-center;klevix-settings;klevix-welcome"
+
+# Smoke test: open every page of every app offscreen (throwaway home and
+# screenshot folders under the build directory) and fail on any QML error:
+# a missing type, a bad import or a script error.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	set -e; for app in $(APPS); do \
+		home=$(CURDIR)/$(BUILDDIR)/smoke-home-$$app; shots=$(CURDIR)/$(BUILDDIR)/smoke-shots-$$app; \
+		mkdir -p $$home $$shots; \
+		HOME=$$home XDG_CONFIG_HOME=$$home/.config XDG_CACHE_HOME=$$home/.cache QT_QPA_PLATFORM=offscreen \
+			timeout 180 $(BUILDDIR)/$$app/$$app --screenshot $$shots --screenshot-delay 300 \
+			>$(BUILDDIR)/smoke-$$app.log 2>&1 || { cat $(BUILDDIR)/smoke-$$app.log; exit 1; }; \
+		if grep -E "is not a type|is not installed|ReferenceError|TypeError|Cannot assign|unavailable|failed to load" \
+			$(BUILDDIR)/smoke-$$app.log; then echo "$$app: QML errors"; exit 1; fi; \
+		echo "$$app: $$(ls $$shots | wc -l) pages load without QML errors"; \
+	done
+endif
+
+override_dh_auto_clean:

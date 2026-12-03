@@ -60,7 +60,6 @@ lb config noauto \
     --apt-indices false \
     --cache true \
     --cache-packages true \
-    --cache-stages none \
     --linux-packages linux-image \
     --linux-flavours amd64 \
     --firmware-chroot false \

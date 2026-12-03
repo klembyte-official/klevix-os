@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+# Tell the signed-in user when the daily check found updates. A path unit is
+# only an inotify watch in the user's systemd: nothing runs at idle.
+[Unit]
+Description=Watch for new Klevix updates
+
+[Path]
+PathChanged=/var/lib/klevix/updates-pending
+
+[Install]
+WantedBy=default.target

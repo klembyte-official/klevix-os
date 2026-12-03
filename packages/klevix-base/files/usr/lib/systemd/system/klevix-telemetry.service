@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+# Opt-in only: sends nothing unless telemetry or crash reports were turned on
+# (klevix privacy, the Welcome app or Settings > Privacy).
+[Unit]
+Description=Send Klevix usage statistics and crash reports (opt-in)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/klevix/privacy.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/klevix privacy --send
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=5min

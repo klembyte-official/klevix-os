@@ -12,6 +12,8 @@ if [ "$1" = configure ]; then
     fi
     # Weekly TRIM keeps SSDs fast.
     systemctl enable fstrim.timer >/dev/null 2>&1 || true
+    # The display font is listed under its real family name (fontconfig rule).
+    fc-cache -f /usr/share/fonts/klevix >/dev/null 2>&1 || true
     # The snapshot boot hook goes into the initramfs.
     if ls /boot/initrd.img-* >/dev/null 2>&1; then
         update-initramfs -u >/dev/null 2>&1 || true

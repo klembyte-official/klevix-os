@@ -10,6 +10,12 @@ if [ "$1" = configure ]; then
     if [ ! -s /etc/motd ] || cmp -s /etc/motd /usr/share/base-files/motd; then
         cp /usr/share/klevix/motd /etc/motd
     fi
+    # Weekly TRIM keeps SSDs fast.
+    systemctl enable fstrim.timer >/dev/null 2>&1 || true
+    # The snapshot boot hook goes into the initramfs.
+    if ls /boot/initrd.img-* >/dev/null 2>&1; then
+        update-initramfs -u >/dev/null 2>&1 || true
+    fi
 fi
 
 #DEBHELPER#

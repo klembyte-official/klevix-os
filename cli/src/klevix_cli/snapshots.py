@@ -47,7 +47,15 @@ def create(description: str, kind: str = "single", pre_number: int | None = None
     out = capture(cmd, check=True).strip()
     if not out.isdigit():
         raise Failure(f"snapper did not report a snapshot number ({out!r})")
+    refresh_boot_menu()
     return int(out)
+
+
+def refresh_boot_menu() -> None:
+    """Add new snapshots to the "Klevix snapshots" boot menu (grub-btrfs)."""
+    script = Path("/etc/grub.d/41_snapshots-btrfs")
+    if script.exists() and Path("/boot/grub/grub.cfg").exists():
+        capture([str(script)])
 
 
 def parse_list(output: str) -> list[Snapshot]:

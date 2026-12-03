@@ -143,6 +143,33 @@ def cmd_install(args, out: Output) -> int:
     return EXIT_OK
 
 
+# Klevix profile names and the power-profiles-daemon profiles behind them.
+PROFILES = {"gaming": "performance", "efficient": "balanced", "quiet": "power-saver"}
+
+
+def cmd_profile(args, out: Output) -> int:
+    if not shutil.which("powerprofilesctl"):
+        raise Failure("power profiles are not available on this system (power-profiles-daemon is missing)")
+    if args.name is None:
+        current = capture(["powerprofilesctl", "get"]).strip()
+        name = next((k for k, v in PROFILES.items() if v == current), current)
+        auto = not Path("/etc/klevix/profile-manual").exists()
+        out.event("profile", f"{name}{' (automatic)' if auto else ''}", profile=name, automatic=auto)
+        return EXIT_OK
+    if args.name == "auto":
+        require_root(sys.argv[1:])
+        Path("/etc/klevix/profile-manual").unlink(missing_ok=True)
+        run(["powerprofilesctl", "set", "balanced"])
+        out.event("done", "Power profile: automatic (gaming while a game runs, efficient otherwise).")
+        return EXIT_OK
+    run(["powerprofilesctl", "set", PROFILES[args.name]])
+    if os.geteuid() == 0:
+        Path("/etc/klevix").mkdir(exist_ok=True)
+        Path("/etc/klevix/profile-manual").write_text(args.name + "\n")
+    out.event("done", f"Power profile: {args.name}.", profile=args.name)
+    return EXIT_OK
+
+
 def cmd_doctor(args, out: Output) -> int:
     report = doctor.collect()
     if out.json:
@@ -169,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("name")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(func=cmd_install)
+    p = sub.add_parser("profile", help="show or set the power profile")
+    p.add_argument("name", nargs="?", choices=[*PROFILES, "auto"], help="gaming, efficient, quiet or auto")
+    p.set_defaults(func=cmd_profile)
     sub.add_parser("doctor", help="a short system report to paste into a bug report").set_defaults(
         func=cmd_doctor
     )

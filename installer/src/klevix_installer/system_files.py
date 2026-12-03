@@ -190,8 +190,8 @@ def snapper_root_config(template: str) -> str:
 
 
 def grub_defaults(cfg: InstallConfig) -> str:
-    args = ["quiet", *cfg.kernel_args]
-    return (
-        "# Written by the Klevix installer for this machine.\n"
-        f'GRUB_CMDLINE_LINUX_DEFAULT="{" ".join(args)}"\n'
-    )
+    """Per-machine kernel parameters, added to the Klevix defaults (quiet, splash)."""
+    lines = ["# Written by the Klevix installer for this machine."]
+    if cfg.kernel_args:
+        lines.append(f'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {" ".join(cfg.kernel_args)}"')
+    return "\n".join(lines) + "\n"

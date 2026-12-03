@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: fetch the pinned
+# upstream release and refuse it if its checksum changed.
+set -e
+version=4.14
+sha256=4fe2f8a49b39e3e561fc51bbc5a0f81a7222c1e9ef8672e014e0ba3bedad20c6
+cache=/var/tmp/klevix-build/cache/upstream
+mkdir -p "$cache"
+tarball="$cache/grub-btrfs-$version.tar.gz"
+if [ ! -f "$tarball" ]; then
+    curl -fsSL -o "$tarball.tmp" "https://github.com/Antynea/grub-btrfs/archive/refs/tags/v$version.tar.gz"
+    mv "$tarball.tmp" "$tarball"
+fi
+echo "$sha256  $tarball" | sha256sum -c --quiet
+mkdir -p upstream
+tar -xzf "$tarball" -C upstream --strip-components=1

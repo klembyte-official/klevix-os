@@ -161,4 +161,6 @@ jobs:
     if: needs.iso.outputs.installer != 'true'
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "Budget gate not active yet: the unattended install arrives with the installer (phase 2)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain why the gate is not active
+        run: |
+          echo "Budget gate not active yet: the unattended install arrives with the installer (phase 2)." >> "$GITHUB_STEP_SUMMARY"

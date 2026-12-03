@@ -163,7 +163,8 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
         layout = (self.config / "plasma-org.kde.plasma.desktop-appletsrc").read_text()
         self.assertIn(
-            "launchers=applications:org.klevix.explorer.desktop,applications:org.klevix.center.desktop", layout
+            "launchers=applications:org.klevix.explorer.desktop,applications:org.klevix.center.desktop",
+            layout,
         )
         keys = (self.config / "kglobalshortcutsrc").read_text()
         self.assertNotIn("dolphin", keys)
@@ -172,7 +173,9 @@ class MigrationTests(unittest.TestCase):
         # The look the user chose stays; the originals are in backup-2.
         self.assertEqual((self.config / "kdeglobals").read_text(), KDEGLOBALS)
         self.assertEqual((self.state / "backup-2/kglobalshortcutsrc").read_text(), shortcuts)
-        self.assertEqual((self.state / "backup-2/plasma-org.kde.plasma.desktop-appletsrc").read_text(), applets)
+        self.assertEqual(
+            (self.state / "backup-2/plasma-org.kde.plasma.desktop-appletsrc").read_text(), applets
+        )
 
     def test_leaves_nothing_in_the_session_environment(self):
         env = self.run_script()

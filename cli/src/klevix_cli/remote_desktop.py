@@ -15,6 +15,7 @@ the user who asked (PKEXEC_UID).
 from __future__ import annotations
 
 import ipaddress
+import json
 import os
 import pwd
 import re
@@ -24,11 +25,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .common import EXIT_OK, Failure, Output, capture
+from .firewall import firewall_active
 
 PORT = 3389
 LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fe80::/10", "fc00::/7")
 UNIT = "app-org.kde.krdpserver.service"
 AUTOLOGIN = Path("/etc/sddm.conf.d/20-klevix-remote-desktop.conf")
+# What Klevix opened in the firewall, readable without root (the firewall rules
+# themselves are not): status uses it to spot remote desktop turned on
+# elsewhere (KDE's settings page) with the firewall still closed for it.
+STATE = Path("/etc/klevix/remote-desktop.json")
 
 
 @dataclass
@@ -162,13 +168,38 @@ def _certificate(target: Target) -> tuple[Path, Path]:
     return certificate, key
 
 
+def _read_state() -> dict | None:
+    try:
+        data = json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _write_state(allowed: list[str], headless: bool) -> None:
+    text = json.dumps({"allowed": allowed, "headless": headless}) + "\n"
+    if os.geteuid() == 0:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(text)
+        STATE.chmod(0o644)
+        return
+    _root(["mkdir", "-p", str(STATE.parent)])
+    proc = subprocess.run(["sudo", "tee", str(STATE)], input=text, text=True, stdout=subprocess.DEVNULL)
+    if proc.returncode != 0:
+        raise Failure(f"could not write {STATE}")
+
+
 def command(args, out: Output) -> int:
     target = _target()
 
     if args.state == "status":
         active = _user(target, ["systemctl", "--user", "is-active", UNIT]).stdout.strip() == "active"
         rules = _root_capture(["ufw", "status"], interactive=False)
-        extra = [s for s in _rdp_sources(rules) if s not in LAN]
+        state = _read_state()
+        if rules:
+            extra = [s for s in _rdp_sources(rules) if s not in LAN]
+        else:
+            extra = [str(a) for a in (state or {}).get("allowed", []) if isinstance(a, str)]
         out.event(
             "remote-desktop",
             f"Remote desktop is {'on' if active else 'off'}.",
@@ -177,6 +208,9 @@ def command(args, out: Output) -> int:
             headless=AUTOLOGIN.exists(),
             user=target.name,
             rules_known=bool(rules),
+            # Set up by Klevix (firewall opened); false when turned on elsewhere.
+            configured=state is not None,
+            firewall=firewall_active(),
         )
         for line in rules.splitlines():
             if f"{PORT}/tcp" in line:
@@ -198,6 +232,8 @@ def command(args, out: Output) -> int:
                     f"{len(left)} firewall rule(s) for port {PORT} are still open; see 'sudo ufw status'"
                 )
         finally:
+            if STATE.exists():
+                _root(["rm", "-f", str(STATE)], check=False)
             if AUTOLOGIN.exists():
                 _root(["rm", "-f", str(AUTOLOGIN)], check=False)
             _autostart_file(target).unlink(missing_ok=True)
@@ -241,6 +277,7 @@ def command(args, out: Output) -> int:
             _root(["rm", "-f", str(AUTOLOGIN)], check=False)
         _autostart_file(target).unlink(missing_ok=True)
 
+    _write_state(allowed, args.headless)
     # Restart, so a running server picks up the new settings.
     _user(target, ["systemctl", "--user", "enable", UNIT])
     _user(target, ["systemctl", "--user", "restart", UNIT])

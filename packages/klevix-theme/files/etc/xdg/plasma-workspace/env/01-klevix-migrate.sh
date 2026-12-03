@@ -29,6 +29,9 @@
 #   2. Klevix Explorer replaces Dolphin: pinned launchers point to it and
 #      Dolphin's Meta+E shortcut is dropped (the Klevix default gives Meta+E to
 #      Klevix Explorer). The changed files are copied to backup-2 first.
+#   3. The Klevix splash after signing in: a splash engine or theme the user's
+#      configuration or kdedefaults carries (KDE's) is dropped, so the Klevix
+#      default applies. The changed files are copied to backup-3 first.
 
 klevix_desktop_strip() {
     # stdin: a KDE config file; $1: "group key|key;group key;..." (anchored
@@ -51,7 +54,7 @@ klevix_desktop_strip() {
 }
 
 klevix_desktop_migrate() {
-    KLEVIX_DESKTOP_MIGRATION=2
+    KLEVIX_DESKTOP_MIGRATION=3
     kdm_config=${XDG_CONFIG_HOME:-$HOME/.config}
     kdm_state=${XDG_STATE_HOME:-$HOME/.local/state}/klevix
     kdm_have=0
@@ -110,6 +113,20 @@ klevix_desktop_migrate() {
                     <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
                 mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
         fi
+    fi
+
+    # 3: the Klevix splash.
+    if [ "$kdm_have" -lt 3 ]; then
+        kdm_backup=$kdm_state/backup-3
+        for kdm_file in ksplashrc kdedefaults/ksplashrc; do
+            [ -f "$kdm_config/$kdm_file" ] && [ ! -e "$kdm_backup/$kdm_file" ] || continue
+            grep -Eq '^(Engine|Theme)=' "$kdm_config/$kdm_file" || continue
+            mkdir -p "$(dirname "$kdm_backup/$kdm_file")" &&
+                cp -p "$kdm_config/$kdm_file" "$kdm_backup/$kdm_file" &&
+                klevix_desktop_strip "KSplash Engine|Theme" \
+                    <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
+                mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
+        done
     fi
 }
 

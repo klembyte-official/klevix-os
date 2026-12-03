@@ -1,4 +1,5 @@
-# No splash after login: the desktop is ready faster than a splash would show.
+# The Klevix splash: the login screen's light and logo with a progress line,
+# so signing in flows into the desktop.
 [KSplash]
-Engine=none
-Theme=None
+Engine=KSplashQML
+Theme=org.klevix.desktop

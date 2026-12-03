@@ -417,11 +417,28 @@ PlasmoidItem {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                Kirigami.Avatar {
-                    source: user.faceIconUrl
-                    name: user.fullName || user.loginName
+                // Profile picture in a circle; the account icon when there is none.
+                Rectangle {
                     Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                     Layout.preferredHeight: Layout.preferredWidth
+                    radius: width / 2
+                    color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.1)
+                    clip: true
+                    Image {
+                        id: face
+                        anchors.fill: parent
+                        source: user.faceIconUrl
+                        sourceSize: Qt.size(width * 2, height * 2)
+                        fillMode: Image.PreserveAspectCrop
+                        visible: status === Image.Ready
+                    }
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: parent.width * 0.7
+                        height: width
+                        source: "user-identity"
+                        visible: face.status !== Image.Ready
+                    }
                 }
                 PC3.Label {
                     text: user.fullName || user.loginName

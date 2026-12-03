@@ -123,24 +123,24 @@ PlasmoidItem {
 
             Tile {
                 text: "Wifi"; iconName: "network-wireless"; on: root.wifiOn
-                onToggled: { exec.run("nmcli radio wifi " + (root.wifiOn ? "off" : "on")); root.wifiOn = !root.wifiOn }
+                onSwitched: { exec.run("nmcli radio wifi " + (root.wifiOn ? "off" : "on")); root.wifiOn = !root.wifiOn }
             }
             Tile {
                 text: "Bluetooth"; iconName: "preferences-system-bluetooth"; on: root.bluetoothOn
-                onToggled: { exec.run("rfkill " + (root.bluetoothOn ? "block" : "unblock") + " bluetooth"); root.bluetoothOn = !root.bluetoothOn }
+                onSwitched: { exec.run("rfkill " + (root.bluetoothOn ? "block" : "unblock") + " bluetooth"); root.bluetoothOn = !root.bluetoothOn }
             }
             Tile {
                 text: "Do not disturb"; iconName: "notifications-disabled"; on: notificationSettings.notificationsInhibitedByApplication || notificationSettings.notificationsInhibitedUntil > new Date()
-                onToggled: root.shortcut("plasmashell", "toggle do not disturb")
+                onSwitched: root.shortcut("plasmashell", "toggle do not disturb")
             }
-            Tile { text: "Night light"; iconName: "redshift-status-on"; on: false; momentary: true; onToggled: root.shortcut("kwin", "Toggle Night Color") }
+            Tile { text: "Night light"; iconName: "redshift-status-on"; on: false; momentary: true; onSwitched: root.shortcut("kwin", "Toggle Night Color") }
             Tile {
                 text: "Hotspot"; iconName: "network-wireless-hotspot"; on: false; momentary: true; visible: root.hasWifi
-                onToggled: exec.run("nmcli device wifi hotspot ssid klevix-hotspot")
+                onSwitched: exec.run("nmcli device wifi hotspot ssid klevix-hotspot")
             }
             Tile {
                 text: "Game mode"; iconName: "input-gaming"; on: root.profile === "performance"
-                onToggled: exec.run("klevix profile " + (root.profile === "performance" ? "auto" : "gaming"), () => root.refresh())
+                onSwitched: exec.run("klevix profile " + (root.profile === "performance" ? "auto" : "gaming"), () => root.refresh())
             }
         }
 
@@ -263,14 +263,14 @@ PlasmoidItem {
         property string iconName: ""
         property bool on: false
         property bool momentary: false
-        signal toggled()
+        signal switched()
         Layout.fillWidth: true
         Layout.preferredHeight: Kirigami.Units.gridUnit * 3.6
         display: PC3.AbstractButton.TextUnderIcon
         icon.name: iconName
         checkable: !momentary
         checked: on
-        onClicked: toggled()
+        onClicked: switched()
         Accessible.name: text + (momentary ? "" : (on ? ", on" : ", off"))
     }
 }

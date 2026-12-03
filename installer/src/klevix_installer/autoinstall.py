@@ -59,9 +59,13 @@ def _load_file(path: Path) -> Autoinstall:
 
 
 def _candidate_devices() -> list[str]:
-    out = subprocess.run(
-        ["lsblk", "-J", "-o", "PATH,TYPE,FSTYPE,MOUNTPOINTS"], capture_output=True, text=True, check=False
-    ).stdout
+    try:
+        out = subprocess.run(
+            ["lsblk", "-J", "-o", "PATH,TYPE,FSTYPE,MOUNTPOINTS"], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError:
+        # No lsblk (a dry run on another system): there is nothing to search.
+        return []
     devices = []
 
     def walk(nodes):

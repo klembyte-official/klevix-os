@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
+        "Id": "Klevix",
+        "License": "GPL-3.0-or-later",
+        "Name": "Klevix"
+    }
+}

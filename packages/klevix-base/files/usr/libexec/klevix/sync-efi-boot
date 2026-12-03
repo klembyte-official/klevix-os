@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Keep the signed boot loader on the EFI system partition current.
+#
+# Klevix sets GRUB_DISTRIBUTOR=Klevix for its menu, so Debian's grub-efi and
+# shim postinst scripts look for EFI/klevix and skip the update; the signed
+# GRUB only reads its configuration from EFI/debian. Run after every dpkg
+# call (apt.conf.d/91klevix-efi-boot): when the signed GRUB or shim changed,
+# copy them to EFI/debian (and the removable fallback path) again.
+set -u
+
+esp=/boot/efi
+[ -d "$esp/EFI/debian" ] || exit 0
+command -v grub-install >/dev/null 2>&1 || exit 0
+mountpoint -q "$esp" || exit 0
+
+stamp_dir=/var/lib/klevix
+stamp="$stamp_dir/efi-boot.sha256"
+current=$(cat /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed \
+    /usr/lib/shim/shimx64.efi.signed 2>/dev/null | sha256sum | cut -d' ' -f1)
+[ -f "$stamp" ] && [ "$(cat "$stamp")" = "$current" ] && exit 0
+
+# --no-nvram: the firmware entry (labelled Klevix) stays as the installer made it.
+if grub-install --target=x86_64-efi --efi-directory="$esp" --bootloader-id=debian \
+    --uefi-secure-boot --force-extra-removable --no-nvram >/dev/null 2>&1; then
+    mkdir -p "$stamp_dir"
+    echo "$current" >"$stamp"
+else
+    echo "klevix: updating the boot loader on $esp failed; run 'sudo klevix doctor'" >&2
+fi
+exit 0

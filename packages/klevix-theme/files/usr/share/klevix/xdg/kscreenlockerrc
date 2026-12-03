@@ -1,0 +1,9 @@
+[Daemon]
+Autolock=true
+Timeout=15
+LockOnResume=true
+LockGrace=5
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=/usr/share/wallpapers/Klevix/
+PreviewImage=/usr/share/wallpapers/Klevix/contents/images/1920x1080.png

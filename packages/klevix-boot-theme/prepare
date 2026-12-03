@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: bring in the Plymouth
+# frames from the logo library and render the GRUB theme images and fonts.
+set -e
+branding="$KLEVIX_ROOT/desktop/branding"
+compose="$KLEVIX_ROOT/build/branding/compose.py"
+
+mkdir -p build/plymouth build/grub
+cp "$branding"/plymouth-theme-klevix/frame-*.png build/plymouth/
+cp files/klevix.script files/klevix.plymouth build/plymouth/
+
+# The passphrase field: a plain rounded box, not a logo.
+cat >build/field.svg <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="44"><rect x="1" y="1" width="358" height="42" rx="12" fill="#151B2B" stroke="#FF7A2F" stroke-width="2"/></svg>
+SVG
+rsvg-convert -o build/plymouth/field.png build/field.svg
+
+# GRUB: the horizontal logo above the menu, on Night.
+python3 "$compose" "$branding/svg/klevix-logo-horizontal-on-dark.svg" build/grub/background.png 1920 1080 \
+    --logo-width 0.22 --y 0.28
+for part in c n ne e se s sw w nw; do
+    cat >build/sel.svg <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#FF7A2F"/></svg>
+SVG
+    rsvg-convert -o "build/grub/select_$part.png" build/sel.svg
+    cat >build/term.svg <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#151B2B"/></svg>
+SVG
+    rsvg-convert -o "build/grub/terminal_$part.png" build/term.svg
+done
+cp files/theme.txt build/grub/
+
+inter=$(fc-match -f '%{file}' 'Inter:style=Regular')
+inter_semibold=$(fc-match -f '%{file}' 'Inter:style=SemiBold')
+for size in 14 16 18; do
+    grub-mkfont -s "$size" -n "Inter Regular $size" -o "build/grub/inter-regular-$size.pf2" "$inter"
+done
+grub-mkfont -s 18 -n "Inter SemiBold 18" -o build/grub/inter-semibold-18.pf2 "$inter_semibold"

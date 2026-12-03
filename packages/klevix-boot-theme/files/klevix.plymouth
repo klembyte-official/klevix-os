@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Klevix
+Description=Klevix boot splash with the animated Spark mark
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/klevix
+ScriptFile=/usr/share/plymouth/themes/klevix/klevix.script

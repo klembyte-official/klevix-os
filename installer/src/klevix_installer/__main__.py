@@ -11,6 +11,7 @@ the CI tests).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from .autoinstall import Autoinstall, discover
 from .engine import Installer, InstallError
 from .hardware import probe
 from .log import DEFAULT_PATH, InstallLog
-from .model import ConfigError
+from .model import ConfigError, InstallConfig
 from .runner import Runner
 
 SERIAL = "/dev/ttyS0"
@@ -59,9 +60,11 @@ def run_headless(auto: Autoinstall, log: InstallLog, dry_run: bool) -> int:
             log_file=log.path,
         )
         installer.run()
-    except (InstallError, ConfigError, LookupError, ValueError) as exc:
+    except Exception as exc:  # every failure is reported on the console and the serial port
+        if not isinstance(exc, InstallError | ConfigError | LookupError | ValueError):
+            log(f"unexpected error: {exc!r}")
         print(f"\nThe install failed: {exc}\nLog: {log.path}", flush=True)
-        serial(f"KLEVIX-INSTALL-FAILED {str(exc).splitlines()[0]}")
+        serial(f"KLEVIX-INSTALL-FAILED {(str(exc) or repr(exc)).splitlines()[0]}")
         for line in log.lines[-40:]:
             serial("  " + line)
         return 1
@@ -78,11 +81,40 @@ def run_headless(auto: Autoinstall, log: InstallLog, dry_run: bool) -> int:
     return 0
 
 
+def resume(preset: InstallConfig | None, path: Path, log: InstallLog) -> tuple[InstallConfig, int]:
+    """Apply the language page values saved before the window restarted."""
+    cfg = preset or InstallConfig()
+    try:
+        state = json.loads(path.read_text())
+        cfg.locale = state["locale"]
+        cfg.keyboard.layout, cfg.keyboard.variant = state["layout"], state["variant"]
+        cfg.timezone = state["timezone"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        log(f"cannot resume from {path}: {exc}")
+        return cfg, 0
+    finally:
+        path.unlink(missing_ok=True)
+    return cfg, 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="klevix-installer")
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, change nothing")
     parser.add_argument("--autoinstall", type=Path, help="use this autoinstall file instead of searching")
     parser.add_argument("--log", default=DEFAULT_PATH)
+    parser.add_argument(
+        "--gui", action="store_true", help="the graphical installer (Qt Quick) instead of text"
+    )
+    parser.add_argument(
+        "--resume",
+        type=Path,
+        help="graphical installer: continue after the language page with the values saved in this file",
+    )
+    parser.add_argument(
+        "--unattended-only",
+        action="store_true",
+        help="run an unattended autoinstall if there is one, else exit with status 10 (used by the launcher)",
+    )
     args = parser.parse_args()
 
     log = InstallLog(args.log)
@@ -106,6 +138,17 @@ def main() -> int:
         log(f"autoinstall: {auto.source} (interactive={auto.interactive})")
         if not auto.interactive:
             return run_headless(auto, log, args.dry_run)
+    if args.unattended_only:
+        return 10
+
+    if args.gui:
+        from .gui.app import run as run_gui
+
+        preset = auto.config if auto else None
+        start_step = 0
+        if args.resume and args.resume.exists():
+            preset, start_step = resume(preset, args.resume, log)
+        return run_gui(log, dry_run=args.dry_run, preset=preset, start_step=start_step)
 
     from .ui.app import InstallerApp
 

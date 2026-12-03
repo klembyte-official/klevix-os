@@ -21,6 +21,7 @@ grub-pc-bin
 efibootmgr
 mokutil
 plymouth
+plymouth-label
 
 # Storage: Btrfs, LUKS2, snapshots
 btrfs-progs
@@ -28,10 +29,12 @@ cryptsetup
 cryptsetup-initramfs
 dosfstools
 snapper
+grub-btrfs
 
 # Core userland
 systemd-sysv
 systemd-zram-generator
+systemd-oomd
 sudo
 locales
 console-setup
@@ -56,7 +59,11 @@ ufw
 # Security
 apparmor
 
+# Virtual machines: the guest agent only starts when the host provides its channel
+qemu-guest-agent
+
 # Klevix
 klevix-base
+klevix-boot-theme
 klevix-archive-keyring
 klevix-cli

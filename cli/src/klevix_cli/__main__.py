@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import doctor, snapshots
+from . import doctor, remote_desktop, snapshots, theme
 from .common import (
     EXIT_CONFIRM,
     EXIT_FAILED,
@@ -26,7 +26,22 @@ from .common import (
 )
 
 APT_ENV = {"DEBIAN_FRONTEND": "noninteractive"}
-APT_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+APT_OPTS = [
+    "-o", "Dpkg::Options::=--force-confdef",
+    "-o", "Dpkg::Options::=--force-confold",
+    "-o", "APT::Install-Recommends=false",
+]  # fmt: skip
+PENDING_FILE = Path("/var/lib/klevix/updates-pending")
+
+
+def count_pending() -> int:
+    """Package updates apt would install now (simulation only)."""
+    return capture(["apt-get", "-s", "-q", *APT_OPTS, "full-upgrade"]).count("\nInst ")
+
+
+def write_pending(count: int) -> None:
+    PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PENDING_FILE.write_text(f"{count}\n")
 
 
 def cmd_version(args, out: Output) -> int:
@@ -44,6 +59,12 @@ def cmd_version(args, out: Output) -> int:
 
 def cmd_update(args, out: Output) -> int:
     require_root(sys.argv[1:])
+    if args.check:
+        run(["apt-get", "update", "-q"], env=APT_ENV, check=False, quiet=True)
+        pending = count_pending()
+        write_pending(pending)
+        out.event("pending", f"{pending} package update(s) available", count=pending)
+        return EXIT_OK
     pre = None
     if snapshots.available():
         out.step("Taking a snapshot of the system")
@@ -69,6 +90,7 @@ def cmd_update(args, out: Output) -> int:
         run(["flatpak", "update", "--noninteractive", "--system"], check=False)
     if pre is not None:
         snapshots.create("klevix update", kind="post", pre_number=pre)
+    write_pending(0)
 
     if Path("/run/reboot-required").exists():
         out.event(
@@ -143,6 +165,38 @@ def cmd_install(args, out: Output) -> int:
     return EXIT_OK
 
 
+# Klevix profile names and the power-profiles-daemon profiles behind them.
+PROFILES = {"gaming": "performance", "efficient": "balanced", "quiet": "power-saver"}
+
+
+def cmd_profile(args, out: Output) -> int:
+    if not shutil.which("powerprofilesctl"):
+        raise Failure("power profiles are not available on this system (power-profiles-daemon is missing)")
+    if args.name is None:
+        current = capture(["powerprofilesctl", "get"]).strip()
+        name = next((k for k, v in PROFILES.items() if v == current), current)
+        auto = not Path("/etc/klevix/profile-manual").exists()
+        out.event("profile", f"{name}{' (automatic)' if auto else ''}", profile=name, automatic=auto)
+        return EXIT_OK
+    if args.name == "auto":
+        # Works without root (the game mode tile): only a manual choice made
+        # with sudo leaves a marker that needs root to remove.
+        marker = Path("/etc/klevix/profile-manual")
+        if marker.exists():
+            if os.geteuid() != 0:
+                raise Failure("the profile was fixed with sudo; run 'sudo klevix profile auto'")
+            marker.unlink()
+        run(["powerprofilesctl", "set", "balanced"])
+        out.event("done", "Power profile: automatic (gaming while a game runs, efficient otherwise).")
+        return EXIT_OK
+    run(["powerprofilesctl", "set", PROFILES[args.name]])
+    if os.geteuid() == 0:
+        Path("/etc/klevix").mkdir(exist_ok=True)
+        Path("/etc/klevix/profile-manual").write_text(args.name + "\n")
+    out.event("done", f"Power profile: {args.name}.", profile=args.name)
+    return EXIT_OK
+
+
 def cmd_doctor(args, out: Output) -> int:
     report = doctor.collect()
     if out.json:
@@ -158,9 +212,33 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", metavar="command")
 
     sub.add_parser("version", help="show the Klevix version").set_defaults(func=cmd_version)
-    sub.add_parser("update", help="take a snapshot, then update the system and apps").set_defaults(
-        func=cmd_update
+    p = sub.add_parser("update", help="take a snapshot, then update the system and apps")
+    p.add_argument("--check", action="store_true", help="only count the available updates")
+    p.set_defaults(func=cmd_update)
+    p = sub.add_parser("theme", help="dark or light, accent colour, lite mode")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dark", dest="mode", action="store_const", const="dark", help="dark mode (the default)"
     )
+    mode.add_argument("--light", dest="mode", action="store_const", const="light", help="light mode")
+    p.add_argument("--accent", metavar="#RRGGBB", help="accent colour, or 'default' for Spark Orange")
+    p.add_argument("--lite", choices=["on", "off"], help="lite mode: no blur or animations")
+    p.set_defaults(func=theme.command, mode=None)
+    p = sub.add_parser("remote-desktop", help="remote desktop (RDP): on, off or status")
+    p.add_argument("state", choices=["on", "off", "status"])
+    p.add_argument(
+        "--allow",
+        metavar="ADDRESS",
+        action="append",
+        default=[],
+        help="also allow this internet address or range (repeatable); the local network is always allowed",
+    )
+    p.add_argument(
+        "--headless",
+        action="store_true",
+        help="start your desktop at boot and lock it, for computers without a screen (VMs)",
+    )
+    p.set_defaults(func=remote_desktop.command)
     p = sub.add_parser("rollback", help="list snapshots, or go back to one")
     p.add_argument("number", nargs="?", type=int, help="snapshot to go back to")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
@@ -169,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("name")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(func=cmd_install)
+    p = sub.add_parser("profile", help="show or set the power profile")
+    p.add_argument("name", nargs="?", choices=[*PROFILES, "auto"], help="gaming, efficient, quiet or auto")
+    p.set_defaults(func=cmd_profile)
     sub.add_parser("doctor", help="a short system report to paste into a bug report").set_defaults(
         func=cmd_doctor
     )

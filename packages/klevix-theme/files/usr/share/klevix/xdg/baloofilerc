@@ -1,0 +1,4 @@
+# File search indexes names only (fast, little memory); contents are opt-in.
+[General]
+only basic indexing=true
+index hidden folders=false

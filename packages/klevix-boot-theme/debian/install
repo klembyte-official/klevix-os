@@ -1,0 +1,3 @@
+build/plymouth/* usr/share/plymouth/themes/klevix/
+build/grub/* usr/share/klevix/grub-theme/
+files/20-klevix-theme.cfg etc/default/grub.d/

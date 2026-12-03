@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
+        "Category": "System Information",
+        "Description": "Quick settings and notifications in one panel",
+        "Icon": "preferences-system-symbolic",
+        "Id": "org.klevix.quicksettings",
+        "License": "GPL-3.0-or-later",
+        "Name": "Quick Settings",
+        "Version": "1.0",
+        "Website": "https://klevix.klembyte.com"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

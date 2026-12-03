@@ -1,0 +1,3 @@
+// Klevix stays lean: install what a package needs, not everything it suggests.
+// Override for one install with: apt install --install-recommends <package>
+APT::Install-Recommends "false";

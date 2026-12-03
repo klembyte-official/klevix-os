@@ -3,12 +3,17 @@
 Description=Klevix installer
 Documentation=https://klevix.klembyte.com/docs
 ConditionKernelCommandLine=klevix.installer
-After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service
+After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service systemd-logind.service
+Wants=systemd-logind.service
 Conflicts=getty@tty1.service
 Before=getty@tty1.service
 
 [Service]
 Type=simple
+User=root
+# A logind session on seat0 gives the graphical installer (cage) access to
+# the display and input devices.
+PAMName=login
 ExecStart=/usr/libexec/klevix/installer-launch
 StandardInput=tty-force
 StandardOutput=tty
@@ -17,10 +22,12 @@ TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
 TTYVTDisallocate=yes
+UtmpIdentifier=tty1
 Restart=always
 RestartSec=1
 Environment=TERM=linux
 Environment=LANG=C.UTF-8
+Environment=XDG_SESSION_TYPE=wayland
 
 [Install]
 WantedBy=multi-user.target

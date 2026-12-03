@@ -1,16 +1,20 @@
 # Third-party components
 
 Klevix is licensed under GPL-3.0-or-later. Everything below ships with Klevix
-or is bundled in this repository, and its licence is compatible with
-GPL-3.0. Debian packages installed unmodified from the Debian archive are
-covered by their own `/usr/share/doc/*/copyright` files and are not repeated
-here.
+or is bundled in this repository, and its licence is compatible with GPL-3.0.
+Debian packages installed unmodified from the Debian archive (KDE Plasma,
+KWin, SDDM, Breeze, PySide6, cage and the rest) are covered by their own
+`/usr/share/doc/*/copyright` files and are not repeated here.
 
 | Component | Where | Licence | Notes |
 | --- | --- | --- | --- |
-| Inter | `desktop/branding/fonts/Inter-*.woff2` | SIL OFL 1.1 | UI font. Also installed from Debian as `fonts-inter`. Licence text: `desktop/branding/fonts/OFL-Inter.txt` |
-| Space Grotesk | `desktop/branding/fonts/SpaceGrotesk-*.woff2` | SIL OFL 1.1 | Display font. Licence text: `desktop/branding/fonts/OFL-SpaceGrotesk.txt` |
-| live-build templates | `build/iso/bootloader/` (derived), live-build's GRUB templates at build time | GPL-3.0-or-later | Debian live-build |
+| Inter | `desktop/branding/fonts/Inter-*.woff2`; Debian `fonts-inter` | SIL OFL 1.1 | UI font. Licence: `desktop/branding/fonts/OFL-Inter.txt` |
+| Space Grotesk | `desktop/branding/fonts/SpaceGrotesk-*.woff2`, installed to `/usr/share/fonts/klevix` | SIL OFL 1.1 | Display font. Licence: `desktop/branding/fonts/OFL-SpaceGrotesk.txt` |
+| live-build templates | `build/iso/bootloader/` (derived) | GPL-3.0-or-later | Debian live-build |
+| grub-btrfs 4.14 | `packages/grub-btrfs` (fetched at build, SHA256 pinned) | GPL-3.0 | Antynea and contributors; snapshot entries in the boot menu. Packaged without the grub-btrfsd daemon |
+| Win11-icon-theme | `packages/klevix-icons` (fetched at build, commit and SHA256 pinned) | GPL-3.0 | yeyushengfan258 and contributors; installed as the "Klevix" icon theme. Chosen over Fluent-icon-theme (GPL-3.0, about 20 times larger) and Colloid (GPL-3.0, a different style) |
+| WezTerm 20240203 | `build/third-party.list` (Debian 12 package, SHA256 pinned, served from the Klevix repository) | MIT | GPU terminal. Ghostty has no Debian package; WezTerm's installs cleanly on trixie |
 
-Planned additions are recorded here in the change that adds them (icon set,
-cursors, KWin scripts and effects, GTK theme, grub-btrfs, terminal).
+Visual effects come from KWin itself (blur, Alt+Tab grid, overview); no
+third-party KWin scripts or effects are bundled yet. Any that are added get a
+row here with their licence.

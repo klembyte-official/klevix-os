@@ -51,6 +51,14 @@ if [ "$phase" = 1 ]; then
         check secure_boot sh -c 'mokutil --sb-state | grep -q "SecureBoot enabled"'
         check klevix_version klevix version
         check klevix_doctor klevix doctor
+        # shellcheck disable=SC2016 # expanded by the inner shell
+        check desktop_target sh -c 'test "$(systemctl get-default)" = graphical.target'
+        # shellcheck disable=SC2016 # expanded by the inner shell
+        check login_screen sh -c 'for i in $(seq 60); do pgrep -f sddm-greeter >/dev/null && exit 0; sleep 1; done; exit 1'
+        check klevix_widgets sh -c 'ls /usr/share/plasma/plasmoids/org.klevix.startmenu /usr/share/plasma/plasmoids/org.klevix.quicksettings /usr/share/plasma/plasmoids/org.klevix.taskview >/dev/null'
+        check boot_menu_snapshots test -x /etc/grub.d/41_snapshots-btrfs
+        check boot_splash sh -c 'plymouth-set-default-theme | grep -qx klevix'
+        check update_timer systemctl is-enabled klevix-update-check.timer
         check klevix_update klevix update
         check snapshot_taken sh -c 'klevix rollback | grep -q "pre .*klevix update"'
     )

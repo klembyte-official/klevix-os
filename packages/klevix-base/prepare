@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: bring in the logo
+# library files (unchanged) and the Space Grotesk display font.
+set -e
+branding="$KLEVIX_ROOT/desktop/branding"
+mkdir -p files/usr/share/klevix/branding files/usr/share/fonts/klevix
+cp "$branding"/svg/*.svg files/usr/share/klevix/branding/
+cp "$branding"/png/klevix-appicon-*.png files/usr/share/klevix/branding/
+cp "$branding"/animated/*.svg files/usr/share/klevix/branding/
+cp "$branding"/fonts/SpaceGrotesk-*.woff2 "$branding"/fonts/OFL-SpaceGrotesk.txt files/usr/share/fonts/klevix/

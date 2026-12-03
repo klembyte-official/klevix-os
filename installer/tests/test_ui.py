@@ -57,7 +57,7 @@ class WalkThrough(unittest.TestCase):
             # The first eligible disk is preselected; the USB stick is too small.
             self.assertEqual(app.screen.selected_disk().path, "/dev/nvme0n1")
             await self.press_continue(pilot)
-            self.assertIn("passphrase", str(app.screen.query_one("#error").render()))
+            self.assertIn("Passphrase", str(app.screen.query_one("#error").render()))
             await self.type_into(pilot, "#pass1", "correct horse")
             await self.type_into(pilot, "#pass2", "correct horse")
             await self.shot(app, "3-disk")

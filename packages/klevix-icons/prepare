@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: fetch the pinned
+# upstream icon theme and install it under the Klevix name.
+set -e
+commit=a5b460a407da143b32f19a503d7fcebb3edf2371
+sha256=358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a
+cache=/var/tmp/klevix-build/cache/upstream
+mkdir -p "$cache"
+tarball="$cache/win11-icon-theme-$commit.tar.gz"
+if [ ! -f "$tarball" ]; then
+    curl -fsSL -o "$tarball.tmp" "https://github.com/yeyushengfan258/Win11-icon-theme/archive/$commit.tar.gz"
+    mv "$tarball.tmp" "$tarball"
+fi
+echo "$sha256  $tarball" | sha256sum -c --quiet
+mkdir -p upstream build/icons
+tar -xzf "$tarball" -C upstream --strip-components=1
+# The install script refreshes an icon cache at the end; the package builds
+# that cache on the installed system instead (postinst).
+mkdir -p stub
+printf '#!/bin/sh\nexit 0\n' >stub/gtk-update-icon-cache
+chmod +x stub/gtk-update-icon-cache
+(cd upstream && PATH="$(pwd)/../stub:$PATH" bash ./install.sh -d "$(pwd)/../build/icons" -n Klevix -t default >/dev/null)
+find build/icons -name icon-theme.cache -delete
+ls build/icons
+
+# Our names and descriptions in the theme index, and the dark variant takes
+# its app icons from the light one (it only carries the monochrome panel icons).
+sed -i -e 's/^Name=.*/Name=Klevix/' -e 's/^Comment=.*/Comment=The Klevix icon theme/' \
+    -e 's/^Inherits=.*/Inherits=breeze,hicolor/' build/icons/Klevix/index.theme
+sed -i -e 's/^Name=.*/Name=Klevix Dark/' -e 's/^Comment=.*/Comment=The Klevix icon theme for dark panels/' \
+    -e 's/^Inherits=.*/Inherits=Klevix,breeze-dark,hicolor/' build/icons/Klevix-dark/index.theme
+if grep -rqi "win11\|windows" build/icons/*/index.theme; then
+    echo "an icon theme index still names another product" >&2
+    exit 1
+fi

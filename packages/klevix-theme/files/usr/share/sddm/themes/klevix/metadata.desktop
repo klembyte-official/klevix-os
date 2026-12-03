@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Klevix
+Description=The Klevix login screen
+Author=Klembyte
+Copyright=(c) 2026 Klembyte
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+Website=https://klevix.klembyte.com
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6

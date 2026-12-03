@@ -11,7 +11,7 @@ Rules-Requires-Root: no
 
 Package: klevix-base
 Architecture: all
-Depends: base-files, klevix-archive-keyring, zsh, ${misc:Depends}
+Depends: base-files, klevix-archive-keyring, klevix-desktop, zsh, ${misc:Depends}
 Recommends: systemd-zram-generator, openssh-server, snapper
 Description: Klevix base system identity
  Identifies the system as Klevix: os-release, the login banner and the Klevix

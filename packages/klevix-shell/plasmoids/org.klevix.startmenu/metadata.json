@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
+        "Category": "Application Launchers",
+        "Description": "Start: pinned apps, search, system status and calendar",
+        "Icon": "start-here-kde-symbolic",
+        "Id": "org.klevix.startmenu",
+        "License": "GPL-3.0-or-later",
+        "Name": "Klevix Start",
+        "Version": "1.0",
+        "Website": "https://klevix.klembyte.com"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

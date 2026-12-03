@@ -1,0 +1,3 @@
+// Klevix: copy an updated signed GRUB and shim to the EFI system partition
+// (Debian's own scripts skip it because the menu is named Klevix).
+DPkg::Post-Invoke { "if [ -x /usr/libexec/klevix/sync-efi-boot ]; then /usr/libexec/klevix/sync-efi-boot || true; fi"; };

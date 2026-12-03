@@ -1,0 +1,20 @@
+# Klevix boot splash: loops the Spark loader on the Night background.
+Window.SetBackgroundTopColor(0.043, 0.059, 0.102);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.102);
+
+frame_count = 40;
+for (i = 0; i < frame_count; i++)
+  frames[i] = Image("frame-" + i + ".png");
+
+logo = Sprite();
+logo.SetX(Window.GetX() + Window.GetWidth() / 2 - frames[0].GetWidth() / 2);
+logo.SetY(Window.GetY() + Window.GetHeight() / 2 - frames[0].GetHeight() / 2);
+
+tick = 0;
+fun refresh_callback ()
+{
+  # Plymouth refreshes at 50 Hz; advance one frame every 2 ticks = 25 fps
+  logo.SetImage(frames[Math.Int(tick / 2) % frame_count]);
+  tick++;
+}
+Plymouth.SetRefreshFunction(refresh_callback);

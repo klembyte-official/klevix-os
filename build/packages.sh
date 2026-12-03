@@ -77,7 +77,7 @@ $pkg ($KLEVIX_DEB_VERSION) $KLEVIX_DEBIAN; urgency=medium
 
   * Klevix $KLEVIX_VERSION ($KLEVIX_BUILD).
 
- -- Klembyte <os@klembyte.com>  $(date -u -R -d "@$SOURCE_DATE_EPOCH")
+ -- Klembyte <hello@klembyte.com>  $(date -u -R -d "@$SOURCE_DATE_EPOCH")
 EOF
 
     (cd "$work" && dpkg-buildpackage --build=binary --no-sign -rfakeroot >"$work.log" 2>&1) || {

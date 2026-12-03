@@ -1,7 +1,7 @@
 Source: klevix-archive-keyring
 Section: misc
 Priority: important
-Maintainer: Klembyte <os@klembyte.com>
+Maintainer: Klembyte <hello@klembyte.com>
 Build-Depends: debhelper-compat (= 13), gnupg
 Standards-Version: 4.7.0
 Homepage: https://klevix.klembyte.com

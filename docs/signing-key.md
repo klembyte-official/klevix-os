@@ -13,7 +13,7 @@ GnuPG home:
 
 ```sh
 export GNUPGHOME=$(mktemp -d)
-gpg --quick-generate-key "Klevix Archive Signing Key <os@klembyte.com>" ed25519 sign 3y
+gpg --quick-generate-key "Klevix Archive Signing Key <hello@klembyte.com>" ed25519 sign 3y
 gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }'   # fingerprint
 ```
 

@@ -51,6 +51,49 @@ const PERMISSIONS = {
     "system-bus": "Talk to system services"
 }
 
+// The Klevix apps themselves: listed under System, always installed, never
+// removable (they come and update with Klevix). `launch` is the desktop
+// file id; the installer has none, it runs from the Klevix USB stick.
+const KLEVIX_ICON = "qrc:/qt/qml/org/klevix/ui/assets/klevix-appicon.svg"
+const SYSTEM_APPS = [
+    {
+        id: "org.klevix.center", launch: "org.klevix.center", package: "klevix-center",
+        name: "Klevix Center",
+        summary: "Apps, updates, performance and snapshots in one place",
+        description: "The Klevix hub. Find apps in the Klevix store and on Flathub, keep Klevix up to date with a snapshot before every update, watch performance live and end tasks that hang (Ctrl+Shift+Esc), roll back to a snapshot, and sign in to your optional Klevix account."
+    },
+    {
+        id: "org.klevix.settings", launch: "org.klevix.settings", package: "klevix-settings",
+        name: "Klevix Settings",
+        summary: "Every setting in plain language",
+        description: "Appearance and lite mode, display, sound, Bluetooth, network and firewall, remote desktop, power, apps, accounts, privacy, updates and accessibility, with search across every page (Win+I). KDE System Settings stays available for expert options."
+    },
+    {
+        id: "org.klevix.explorer", launch: "org.klevix.explorer", package: "klevix-explorer",
+        name: "Klevix Explorer",
+        summary: "Your files and folders, fast and clear",
+        description: "Places and drives in the sidebar, tabs, grid and list views with thumbnails, instant search, copy and move with progress, the trash, Quick Look on Space and drag and drop (Win+E)."
+    },
+    {
+        id: "org.klevix.installer", launch: "", package: "klevix-installer",
+        name: "Klevix Installer",
+        summary: "Puts Klevix on a computer in under ten minutes",
+        description: "Starts from the Klevix USB stick: pick a language, keyboard and disk, choose encryption, and Klevix is installed and ready in minutes. On an installed computer there is nothing to open: it waits on the USB stick for the next one."
+    }
+].map(a => Object.assign({
+    icon: KLEVIX_ICON,
+    developer: "Klembyte",
+    verified: true,
+    source: "system",
+    builtIn: true
+}, a))
+
+// System apps matching a search (all of them without one).
+function systemApps(query) {
+    const q = (query || "").toLowerCase()
+    return SYSTEM_APPS.filter(a => !q || a.name.toLowerCase().indexOf(q) >= 0 || a.summary.toLowerCase().indexOf(q) >= 0)
+}
+
 function permissionLabel(key) {
     return PERMISSIONS[key] || ("Other access: " + key)
 }

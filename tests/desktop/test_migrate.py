@@ -77,8 +77,8 @@ class MigrationTests(unittest.TestCase):
 
     def test_fresh_user_only_gets_the_stamp(self):
         self.run_script()
-        self.assertEqual((self.state / "desktop-version").read_text(), "1\n")
-        self.assertFalse((self.state / "backup-1").exists())
+        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+        self.assertFalse((self.state / "backup-2").exists())
 
     def test_existing_user_gets_the_klevix_layout_and_keeps_their_settings(self):
         self.write("plasma-org.kde.plasma.desktop-appletsrc", "[Containments][1]\nplugin=org.kde.panel\n")
@@ -93,7 +93,7 @@ class MigrationTests(unittest.TestCase):
 
         self.run_script()
 
-        backup = self.state / "backup-1"
+        backup = self.state / "backup-2"
         self.assertFalse((self.config / "plasma-org.kde.plasma.desktop-appletsrc").exists())
         self.assertFalse((self.config / "plasmashellrc").exists())
         self.assertFalse((self.config / "kdedefaults").exists())
@@ -124,7 +124,7 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("Delay=0.7", plasma)
 
         self.assertEqual((self.config / "kxkbrc").read_text(), "[Layout]\nLayoutList=us,de\n")
-        self.assertEqual((self.state / "desktop-version").read_text(), "1\n")
+        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
 
     def test_runs_once(self):
         self.run_script()
@@ -140,7 +140,39 @@ class MigrationTests(unittest.TestCase):
         self.write("plasma-org.kde.plasma.desktop-appletsrc", "[Containments][1]\n")
         self.run_script()
         self.assertFalse((self.config / "plasma-org.kde.plasma.desktop-appletsrc").exists())
-        self.assertEqual((self.state / "desktop-version").read_text(), "1\n")
+        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+
+    def test_version_1_user_gets_explorer_and_keeps_layout_and_look(self):
+        self.state.mkdir(parents=True)
+        (self.state / "desktop-version").write_text("1\n")
+        applets = (
+            "[Containments][2][Applets][5][Configuration][General]\n"
+            "launchers=applications:org.kde.dolphin.desktop,applications:org.klevix.center.desktop\n"
+        )
+        shortcuts = (
+            "[kwin]\nOverview=Meta+Tab,Meta+W,Toggle Overview\n\n"
+            "[services][org.kde.dolphin.desktop]\n_launch=Meta+E\n\n"
+            "[services][org.kde.spectacle.desktop]\nRecordRegion=Meta+Shift+R\n"
+        )
+        self.write("plasma-org.kde.plasma.desktop-appletsrc", applets)
+        self.write("kglobalshortcutsrc", shortcuts)
+        self.write("kdeglobals", KDEGLOBALS)
+
+        self.run_script()
+
+        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+        layout = (self.config / "plasma-org.kde.plasma.desktop-appletsrc").read_text()
+        self.assertIn(
+            "launchers=applications:org.klevix.explorer.desktop,applications:org.klevix.center.desktop", layout
+        )
+        keys = (self.config / "kglobalshortcutsrc").read_text()
+        self.assertNotIn("dolphin", keys)
+        self.assertIn("Overview=Meta+Tab", keys)
+        self.assertIn("[services][org.kde.spectacle.desktop]\nRecordRegion=Meta+Shift+R", keys)
+        # The look the user chose stays; the originals are in backup-2.
+        self.assertEqual((self.config / "kdeglobals").read_text(), KDEGLOBALS)
+        self.assertEqual((self.state / "backup-2/kglobalshortcutsrc").read_text(), shortcuts)
+        self.assertEqual((self.state / "backup-2/plasma-org.kde.plasma.desktop-appletsrc").read_text(), applets)
 
     def test_leaves_nothing_in_the_session_environment(self):
         env = self.run_script()

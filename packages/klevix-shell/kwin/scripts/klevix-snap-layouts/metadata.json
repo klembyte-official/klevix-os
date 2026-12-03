@@ -3,13 +3,13 @@
     "KPlugin": {
         "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
         "Category": "Window Management",
-        "Description": "Pick a snap layout for the active window (Meta+Z)",
+        "Description": "Pick a snap layout for a window: Meta+Z, or rest the pointer on the maximise button",
         "EnabledByDefault": true,
         "Icon": "view-split-left-right",
         "Id": "klevix-snap-layouts",
         "License": "GPL-3.0-or-later",
         "Name": "Klevix Snap Layouts",
-        "Version": "1.0",
+        "Version": "1.1",
         "Website": "https://klevix.klembyte.com"
     },
     "X-Plasma-API": "declarativescript",

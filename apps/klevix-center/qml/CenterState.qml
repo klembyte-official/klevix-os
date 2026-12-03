@@ -159,6 +159,8 @@ QtObject {
     function remove(app) { enqueue("remove", app) }
 
     function enqueue(kind, app) {
+        // The Klevix apps come and go with Klevix itself.
+        if (app.builtIn) return
         if (busy[app.id]) return
         const q = queue.slice()
         q.push({ kind: kind, app: app })

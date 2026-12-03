@@ -23,6 +23,7 @@ klevix_flat_qml(WELCOME_QML
     qml/StepIntro.qml
     qml/StepLook.qml
     qml/StepApps.qml
+    qml/StepMigrate.qml
     qml/StepPrivacy.qml
     qml/StepAccount.qml
     qml/StepDone.qml

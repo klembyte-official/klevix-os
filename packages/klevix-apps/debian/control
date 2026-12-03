@@ -21,6 +21,7 @@ Build-Depends: debhelper-compat (= 13),
  qml6-module-qtquick-window,
  qml6-module-qtqml-workerscript,
  qml6-module-qtqml-models,
+ qml6-module-qtquick-dialogs,
  qt6-svg-plugins
 Standards-Version: 4.7.0
 Homepage: https://klevix.klembyte.com
@@ -58,6 +59,17 @@ Description: Welcome to Klevix (first start)
  popular apps, privacy choices (all off unless you turn them on), the
  optional Klevix account and a short tour. Reopen it from the start menu.
 
+Package: klevix-explorer
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ klevix-apps-runtime (= ${binary:Version})
+Recommends: udisks2
+Description: Klevix Explorer: files and folders
+ The Klevix file manager: places and drives in the sidebar, tabs, grid and
+ list views with image thumbnails, instant search, copy and move with
+ progress, the trash, Quick Look on Space, and drag and drop. Folders open
+ here by default; Dolphin stays available for expert use.
+
 Package: klevix-apps-runtime
 Architecture: all
 Depends: ${misc:Depends},
@@ -75,6 +87,7 @@ Depends: ${misc:Depends},
  qml6-module-qtquick-window,
  qml6-module-qtqml-workerscript,
  qml6-module-qtqml-models,
+ qml6-module-qtquick-dialogs,
  qml6-module-qtcore
 Description: Shared run-time pieces of the Klevix apps
  The Qt Quick modules, plugins and tools that Klevix Center, Settings and

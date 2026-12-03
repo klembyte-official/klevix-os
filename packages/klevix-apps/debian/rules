@@ -5,7 +5,7 @@
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 DEB_HOST_GNU_TYPE ?= $(shell dpkg-architecture -qDEB_HOST_GNU_TYPE)
 BUILDDIR := obj-$(DEB_HOST_GNU_TYPE)
-APPS := klevix-center klevix-settings klevix-welcome
+APPS := klevix-center klevix-settings klevix-welcome klevix-explorer
 
 %:
 	dh $@ --sourcedirectory=apps --buildsystem=cmake+ninja
@@ -14,7 +14,7 @@ override_dh_auto_configure:
 	dh_auto_configure -- \
 		-DKLEVIX_BRANDING_DIR=$(CURDIR)/desktop/branding/svg \
 		-DKLEVIX_BUILD_TESTS=OFF \
-		"-DKLEVIX_APPS=klevix-center;klevix-settings;klevix-welcome"
+		"-DKLEVIX_APPS=klevix-center;klevix-settings;klevix-welcome;klevix-explorer"
 
 # Smoke test: open every page of every app offscreen (throwaway home and
 # screenshot folders under the build directory) and fail on any QML error:

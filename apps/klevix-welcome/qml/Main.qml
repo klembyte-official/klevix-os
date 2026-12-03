@@ -18,19 +18,23 @@ AppWindow {
     minimumWidth: 1000
     minimumHeight: 680
 
-    pageKeys: ["intro", "look", "apps", "privacy", "account", "done"]
+    pageKeys: ["intro", "look", "apps", "migrate", "privacy", "account", "done"]
     currentPage: "intro"
 
     readonly property var steps: ({
         intro: { file: "StepIntro.qml", label: "Welcome" },
         look: { file: "StepLook.qml", label: "Look" },
         apps: { file: "StepApps.qml", label: "Apps" },
+        migrate: { file: "StepMigrate.qml", label: "Your files" },
         privacy: { file: "StepPrivacy.qml", label: "Privacy" },
         account: { file: "StepAccount.qml", label: "Account" },
         done: { file: "StepDone.qml", label: "Ready" }
     })
-    readonly property int index: Math.max(0, pageKeys.indexOf(currentPage))
-    readonly property int lastIndex: pageKeys.length - 1
+    // The steps in order; "Move from Windows" only when there is a Windows drive
+    // (or it was opened directly with --page migrate).
+    readonly property var flow: pageKeys.filter(k => k !== "migrate" || Wizard.showMigrate)
+    readonly property int index: Math.max(0, flow.indexOf(currentPage))
+    readonly property int lastIndex: flow.length - 1
     readonly property bool onIntro: currentPage === "intro"
     property int direction: 1
     // The intro animation has been seen: closing the window now ends the first run.
@@ -40,7 +44,7 @@ AppWindow {
     function go(i) {
         i = Math.max(0, Math.min(lastIndex, i))
         direction = i >= index ? 1 : -1
-        currentPage = pageKeys[i]
+        currentPage = flow[i]
     }
 
     function next() {
@@ -89,6 +93,7 @@ AppWindow {
     }
 
     onCurrentPageChanged: {
+        if (currentPage === "migrate") Wizard.migrateOpened = true
         if (!onIntro) {
             introSeen = true
             intro.active = false
@@ -256,7 +261,8 @@ AppWindow {
 
                 KButton {
                     id: primary
-                    kind: window.currentPage === "account" && !Api.signedIn ? "secondary" : "primary"
+                    kind: (window.currentPage === "account" && !Api.signedIn)
+                          || (window.currentPage === "migrate" && !Wizard.migrateStarted) ? "secondary" : "primary"
                     implicitHeight: 40
                     leftPadding: 22
                     rightPadding: 22
@@ -266,6 +272,8 @@ AppWindow {
                         case "apps":
                             return Wizard.selectedCount === 0 ? "Skip"
                                  : Wizard.selectedCount === 1 ? "Install 1 app" : "Install " + Wizard.selectedCount + " apps"
+                        case "migrate":
+                            return Wizard.migrateStarted ? "Continue" : "Skip"
                         case "account":
                             return Api.signedIn ? "Continue" : "Skip for now"
                         case "done":

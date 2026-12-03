@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Klembyte
 #
-# The own Klevix apps: Klevix Center, Settings and Welcome. They share the
+# The own Klevix apps: Klevix Center, Settings, Welcome and Explorer. They share the
 # org.klevix.ui module (design system and system helpers), linked statically
 # into each app so nothing extra is loaded at idle.
 
@@ -34,7 +34,7 @@ function(klevix_flat_qml out)
 endfunction()
 
 add_subdirectory(klevix-ui)
-set(KLEVIX_APPS "klevix-center;klevix-settings;klevix-welcome" CACHE STRING "The apps to build")
+set(KLEVIX_APPS "klevix-center;klevix-settings;klevix-welcome;klevix-explorer" CACHE STRING "The apps to build")
 foreach(app IN LISTS KLEVIX_APPS)
     add_subdirectory(${app})
 endforeach()

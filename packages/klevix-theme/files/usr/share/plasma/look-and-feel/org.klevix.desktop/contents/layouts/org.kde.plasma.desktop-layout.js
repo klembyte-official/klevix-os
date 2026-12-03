@@ -31,7 +31,7 @@ start.currentConfigGroup = ["General"];
 start.writeConfig("favorites", [
     "applications:org.klevix.center.desktop",
     "applications:org.klevix.settings.desktop",
-    "applications:org.kde.dolphin.desktop",
+    "applications:org.klevix.explorer.desktop",
     "applications:org.wezfurlong.wezterm.desktop",
     "applications:firefox-esr.desktop",
     "applications:org.kde.gwenview.desktop",
@@ -46,7 +46,7 @@ panel.addWidget("org.klevix.taskview");
 const tasks = panel.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
-    "applications:org.kde.dolphin.desktop",
+    "applications:org.klevix.explorer.desktop",
     "applications:org.klevix.center.desktop",
     "applications:org.wezfurlong.wezterm.desktop"
 ]);

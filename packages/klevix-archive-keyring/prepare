@@ -3,4 +3,4 @@
 # Run by build/packages.sh in a copy of this directory: use the key that signs
 # this build (the committed release key, or the development key).
 set -e
-cp "$KLEVIX_WORK/gnupg/public.asc" keys/klevix-archive.asc
+cp "$KLEVIX_WORK/signing-key.asc" keys/klevix-archive.asc

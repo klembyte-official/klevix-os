@@ -17,10 +17,18 @@ set -euo pipefail
 # shellcheck source=build/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-GNUPGHOME="$KLEVIX_WORK/gnupg"
+# The release key and the development key live in separate keyrings, so a
+# development key left in a local work volume never signs a release build.
+if [ -n "${KLEVIX_GPG_PRIVATE_KEY:-}" ]; then
+    GNUPGHOME="$KLEVIX_WORK/gnupg-release"
+else
+    GNUPGHOME="$KLEVIX_WORK/gnupg-dev"
+fi
 export GNUPGHOME
 committed_key="$KLEVIX_ROOT/packages/klevix-archive-keyring/keys/klevix-archive.asc"
 dev_marker="$GNUPGHOME/development-key"
+# Public half of whichever key signs this build; the keyring package ships it.
+public_out="$KLEVIX_WORK/signing-key.asc"
 
 gpg_batch() { gpg --batch --quiet --pinentry-mode loopback --passphrase "${KLEVIX_GPG_PASSPHRASE:-}" "$@"; }
 
@@ -57,12 +65,12 @@ ensure_key() {
     if [ -f "$dev_marker" ]; then
         # The keyring package of a dev build trusts the dev key; it is written to
         # the work copy only, never into the source tree.
-        gpg --batch --armor --export "$fpr" >"$GNUPGHOME/public.asc"
+        gpg --batch --armor --export "$fpr" >"$public_out"
     else
         [ -f "$committed_key" ] || die "release key present but $committed_key is not committed"
         [ "$(fingerprint_of "$committed_key")" = "$fpr" ] ||
             die "the release key does not match the committed public key"
-        cp "$committed_key" "$GNUPGHOME/public.asc"
+        cp "$committed_key" "$public_out"
     fi
     echo "$fpr" >"$GNUPGHOME/fingerprint"
 }
@@ -73,7 +81,7 @@ case "${1:-}" in
         ;;
     public-key)
         ensure_key
-        cat "$GNUPGHOME/public.asc"
+        cat "$public_out"
         ;;
     is-release-key)
         ensure_key

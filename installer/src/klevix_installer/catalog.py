@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+"""Choices offered by the installer: languages, keyboards, apps."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+# (locale, name shown in that language, default time zone)
+LANGUAGES = [
+    ("en_US.UTF-8", "English (United States)", "America/New_York"),
+    ("en_GB.UTF-8", "English (United Kingdom)", "Europe/London"),
+    ("nl_NL.UTF-8", "Nederlands", "Europe/Amsterdam"),
+    ("nl_BE.UTF-8", "Nederlands (België)", "Europe/Brussels"),
+    ("de_DE.UTF-8", "Deutsch", "Europe/Berlin"),
+    ("fr_FR.UTF-8", "Français", "Europe/Paris"),
+    ("es_ES.UTF-8", "Español", "Europe/Madrid"),
+    ("it_IT.UTF-8", "Italiano", "Europe/Rome"),
+    ("pt_PT.UTF-8", "Português", "Europe/Lisbon"),
+    ("pt_BR.UTF-8", "Português (Brasil)", "America/Sao_Paulo"),
+    ("pl_PL.UTF-8", "Polski", "Europe/Warsaw"),
+    ("sv_SE.UTF-8", "Svenska", "Europe/Stockholm"),
+    ("da_DK.UTF-8", "Dansk", "Europe/Copenhagen"),
+    ("nb_NO.UTF-8", "Norsk bokmål", "Europe/Oslo"),
+    ("fi_FI.UTF-8", "Suomi", "Europe/Helsinki"),
+    ("tr_TR.UTF-8", "Türkçe", "Europe/Istanbul"),
+]
+
+# (XKB layout, XKB variant, label). US-International is the Klevix default.
+KEYBOARDS = [
+    ("us", "intl", "English (US, international with dead keys)"),
+    ("us", "altgr-intl", "English (US, international with AltGr dead keys)"),
+    ("us", "", "English (US)"),
+    ("gb", "", "English (UK)"),
+    ("nl", "", "Dutch"),
+    ("be", "", "Belgian"),
+    ("de", "", "German"),
+    ("ch", "", "Swiss German"),
+    ("fr", "", "French"),
+    ("es", "", "Spanish"),
+    ("it", "", "Italian"),
+    ("pt", "", "Portuguese"),
+    ("br", "", "Portuguese (Brazil)"),
+    ("pl", "", "Polish"),
+    ("se", "", "Swedish"),
+    ("dk", "", "Danish"),
+    ("no", "", "Norwegian"),
+    ("fi", "", "Finnish"),
+    ("tr", "", "Turkish"),
+]
+
+BROWSER_LABELS = {
+    "firefox": "Firefox",
+    "brave": "Brave",
+    "chromium": "Chromium",
+    "none": "No browser",
+}
+
+# Debian packages per choice. Brave comes from Brave's own apt repository.
+BROWSER_PACKAGES = {
+    "firefox": ["firefox-esr"],
+    "chromium": ["chromium"],
+    "brave": ["brave-browser"],
+    "none": [],
+}
+
+BUNDLE_LABELS = {
+    "minimal": "Minimal: just the system",
+    "basic": "Basic: media player and office suite",
+}
+BUNDLE_PACKAGES = {
+    "minimal": [],
+    "basic": ["mpv", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress"],
+}
+
+BRAVE_KEY_URL = "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
+BRAVE_SOURCE = (
+    "Types: deb\n"
+    "URIs: https://brave-browser-apt-release.s3.brave.com/\n"
+    "Suites: stable\n"
+    "Components: main\n"
+    "Architectures: amd64\n"
+    "Signed-By: /usr/share/keyrings/brave-browser-archive-keyring.gpg\n"
+)
+
+
+def timezones(root: Path = Path("/usr/share/zoneinfo")) -> list[str]:
+    """Region/City zones from the tz database (falls back to a short list)."""
+    zone_tab = root / "tzdata.zi"
+    names: set[str] = set()
+    tab = root / "zone1970.tab"
+    if tab.exists():
+        for line in tab.read_text().splitlines():
+            if line and not line.startswith("#"):
+                names.add(line.split("\t")[2])
+    elif zone_tab.exists():
+        for line in zone_tab.read_text().splitlines():
+            if line.startswith("Z "):
+                names.add(line.split()[1])
+    if not names:
+        names = {tz for _, _, tz in LANGUAGES}
+    names.add("Etc/UTC")
+    return sorted(names)
+
+
+def default_timezone(locale: str) -> str:
+    for loc, _, tz in LANGUAGES:
+        if loc == locale:
+            return tz
+    return "Etc/UTC"

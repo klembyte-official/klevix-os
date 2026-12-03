@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+PYTHONPATH=/usr/lib/klevix-cli exec python3 -m klevix_cli "$@"

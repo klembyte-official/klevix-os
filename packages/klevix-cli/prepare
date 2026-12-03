@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: bring in the sources from cli/.
+set -e
+mkdir -p files/usr/lib/klevix-cli
+cp -r "$KLEVIX_ROOT/cli/src/klevix_cli" files/usr/lib/klevix-cli/
+find files/usr/lib/klevix-cli -name __pycache__ -prune -exec rm -rf {} +
+find files/usr/lib/klevix-cli -type f -exec chmod 0644 {} +

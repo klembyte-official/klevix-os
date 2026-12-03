@@ -9,7 +9,22 @@ Rules-Requires-Root: no
 
 Package: klevix-installer
 Architecture: all
-Depends: ${misc:Depends}
+Depends: ${misc:Depends},
+         python3 (>= 3.11),
+         python3-textual,
+         python3-yaml,
+         btrfs-progs,
+         console-setup,
+         cryptsetup,
+         dosfstools,
+         e2fsprogs,
+         gdisk,
+         network-manager,
+         openssl,
+         parted,
+         squashfs-tools,
+         udev,
+         util-linux
 Description: Klevix text installer
  Keyboard-driven installer that runs on the first console of the Klevix ISO.
  It is removed from the installed system.

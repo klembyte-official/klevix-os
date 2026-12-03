@@ -1,0 +1,79 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# CI test machines only (installed by the autoinstall late_commands of
+# tests/install/autoinstall_vm.py). Runs on every boot of the installed system:
+#
+#   boot 1: check the system, run `klevix update`, write a canary file into
+#           the root file system, roll back to the snapshot taken before the
+#           update, power off.
+#   boot 2: check that the canary is gone (the rollback worked), power off.
+#
+# Results go to the serial console as KLEVIX-TEST-RESULT {json}. The phase is
+# kept in /var/log, which is outside the root snapshots.
+
+set -u
+serial=/dev/ttyS0
+state=/var/log/klevix-test
+mkdir -p "$state"
+phase=$(cat "$state/phase" 2>/dev/null || echo 1)
+
+systemctl is-system-running --wait >/dev/null 2>&1
+running=$(systemctl is-system-running)
+
+check() { # name, command...
+    local name=$1
+    shift
+    if "$@" >"$state/$name.out" 2>&1; then
+        printf '"%s":true,' "$name"
+    else
+        printf '"%s":false,' "$name"
+    fi
+}
+
+json_escape() { python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'; }
+
+if [ "$phase" = 1 ]; then
+    results=$(
+        check root_is_btrfs_subvol_at sh -c 'findmnt -n -o OPTIONS / | grep -q "subvol=/@"'
+        check luks_root sh -c 'lsblk -n -o TYPE | grep -q crypt'
+        check snapshots_mounted findmnt -n /.snapshots
+        check zram_swap sh -c 'swapon --show=NAME --noheadings | grep -q zram'
+        check firewall_enabled sh -c 'grep -q "^ENABLED=yes" /etc/ufw/ufw.conf && ufw status | grep -q "Status: active"'
+        check ssh_lan_only sh -c 'ufw status | grep -E "^22/tcp.*192.168.0.0/16" && ! ufw status | grep -E "^22/tcp +ALLOW +Anywhere"'
+        check ssh_keys_only sh -c 'sshd -T | grep -qx "passwordauthentication no"'
+        check user_shell_zsh sh -c 'getent passwd klevix-ci | grep -q /usr/bin/zsh'
+        check user_is_admin sh -c 'id -nG klevix-ci | grep -qw sudo'
+        check hostname_set test "$(hostname)" = klevix-ci-vm
+        check installer_removed sh -c '! dpkg -s klevix-installer >/dev/null 2>&1 && ! dpkg -s live-boot >/dev/null 2>&1'
+        check klevix_apt_source test -f /etc/apt/sources.list.d/klevix.sources
+        check secure_boot sh -c 'mokutil --sb-state | grep -q "SecureBoot enabled"'
+        check klevix_version klevix version
+        check klevix_doctor klevix doctor
+        check klevix_update klevix update
+        check snapshot_taken sh -c 'klevix rollback | grep -q "pre .*klevix update"'
+    )
+    pre=$(klevix --json rollback | python3 -c 'import json,sys
+snaps=[json.loads(l) for l in sys.stdin if l.strip()]
+pre=[s["number"] for s in snaps if s.get("type")=="pre" and s.get("description")=="klevix update"]
+print(pre[-1] if pre else "")')
+    echo "made after the snapshot" >/etc/klevix-test-canary
+    rollback=false
+    if [ -n "$pre" ] && klevix rollback "$pre" --yes >"$state/rollback.out" 2>&1; then
+        rollback=true
+    fi
+    echo 2 >"$state/phase"
+    doctor=$(klevix doctor 2>&1 | json_escape)
+    failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
+    printf 'KLEVIX-TEST-RESULT {"phase":1,%s"rollback_started":%s,"system_state":"%s","failed_units":"%s","doctor":%s}\n' \
+        "$results" "$rollback" "$running" "$failed" "$doctor" >"$serial"
+else
+    canary_gone=false
+    [ -e /etc/klevix-test-canary ] || canary_gone=true
+    kept=$(btrfs subvolume list / | grep -c '@rollback-' || true)
+    printf 'KLEVIX-TEST-RESULT {"phase":2,"rollback_worked":%s,"kept_subvolumes":%s,"system_state":"%s"}\n' \
+        "$canary_gone" "$kept" "$running" >"$serial"
+fi
+
+systemctl poweroff

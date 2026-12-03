@@ -12,7 +12,7 @@ Type=simple
 ExecStart=/usr/libexec/klevix/installer-launch
 StandardInput=tty-force
 StandardOutput=tty
-StandardError=journal
+StandardError=tty
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
@@ -20,6 +20,7 @@ TTYVTDisallocate=yes
 Restart=always
 RestartSec=1
 Environment=TERM=linux
+Environment=LANG=C.UTF-8
 
 [Install]
 WantedBy=multi-user.target

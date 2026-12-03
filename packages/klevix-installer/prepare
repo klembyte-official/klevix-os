@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: bring in the Python
+# sources from installer/.
+set -e
+mkdir -p files/usr/lib/klevix-installer
+cp -r "$KLEVIX_ROOT/installer/src/klevix_installer" files/usr/lib/klevix-installer/
+find files/usr/lib/klevix-installer -name __pycache__ -prune -exec rm -rf {} +
+find files/usr/lib/klevix-installer -type f -exec chmod 0644 {} +

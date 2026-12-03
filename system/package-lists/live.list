@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installer environment only. The installer purges these from the target
 # system after unpacking the image (it reads this file from
-# /usr/share/klevix/live-only.list).
+# /usr/share/klevix/live-only.list); their dependencies, such as Python
+# Textual, go with apt's autoremove.
 live-boot
 live-config
 live-config-systemd
 klevix-installer
-python3-textual
-squashfs-tools
-rsync
-parted
-gdisk

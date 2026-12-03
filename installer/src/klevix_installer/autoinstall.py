@@ -12,6 +12,7 @@ Searched in this order:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import urllib.request
 from dataclasses import dataclass
@@ -98,6 +99,12 @@ def discover(cmdline_path: Path = Path("/proc/cmdline")) -> Autoinstall | None:
     for index, device in enumerate(_candidate_devices()):
         mountpoint = MOUNT_ROOT / str(index)
         mountpoint.mkdir(parents=True, exist_ok=True)
+        # Still mounted from an earlier search (the launcher looks once before
+        # the graphical installer starts).
+        if os.path.ismount(mountpoint) and (mountpoint / FILE_NAME).exists():
+            found = _load_file(mountpoint / FILE_NAME)
+            found.source = f"{device}:/{FILE_NAME}"
+            return found
         if (
             subprocess.run(["mount", "-o", "ro", device, str(mountpoint)], capture_output=True).returncode
             != 0

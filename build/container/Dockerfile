@@ -17,6 +17,7 @@ RUN apt-get update \
       build-essential \
       ca-certificates \
       cpio \
+      curl \
       debhelper \
       debootstrap \
       devscripts \

@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Klembyte
 #
-# Runs the installer on tty1 of the ISO (klevix-installer.service).
+# Runs the installer on tty1 of the ISO (klevix-installer.service):
+#   1. an unattended autoinstall file, if there is one, runs without screens;
+#   2. otherwise the graphical installer, full screen under the cage kiosk
+#      compositor (no desktop);
+#   3. the text installer when there is no usable display ("safe graphics",
+#      klevix.text on the kernel command line, or cage fails).
 
 # shellcheck source=/dev/null
 . /usr/lib/os-release
@@ -14,17 +19,41 @@ fi
 export PYTHONPATH=/usr/lib/klevix-installer
 export PYTHONDONTWRITEBYTECODE=1
 export TERM="${TERM:-linux}"
+installer="python3 -m klevix_installer"
+
+$installer --unattended-only
+[ $? -eq 10 ] || exit 0
+
+graphics=yes
+case " $(cat /proc/cmdline) " in
+*" nomodeset "* | *" klevix.text "*) graphics=no ;;
+esac
+ls /dev/dri/card* >/dev/null 2>&1 || graphics=no
+
+if [ "$graphics" = yes ]; then
+    printf '\033[2J\033[H'
+    export QT_QPA_PLATFORM=wayland
+    export QT_QUICK_CONTROLS_STYLE=Basic
+    export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl
+    # -d: no window decorations, -s: allow switching to a text console.
+    if cage -d -s -- $installer --gui 2>/var/log/klevix-installer-gui.log; then
+        exit 0
+    fi
+    echo "The graphical installer could not start; using the text installer." >&2
+    sleep 2
+fi
 
 if [ "$TERM" = linux ]; then
     # 16-colour console: show the Klevix colours in place of the VGA ones the
-    # installer's console theme uses.
+    # text installer's console theme uses.
     export TEXTUAL_COLOR_SYSTEM=standard
     python3 -c 'from klevix_installer.ui.theme import console_palette; print(console_palette(), end="")'
     setfont /usr/share/consolefonts/Uni2-Terminus16.psf.gz 2>/dev/null || true
     printf '\033[2J\033[H'
 fi
 
-python3 -m klevix_installer
+$installer
 status=$?
 
 # The installer only exits after a failure or when asked to restart; offer a

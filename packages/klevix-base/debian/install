@@ -15,3 +15,5 @@ files/usr/lib/systemd/journald.conf.d/60-klevix.conf usr/lib/systemd/journald.co
 files/usr/share/initramfs-tools/hooks/klevix-snapshot-overlay usr/share/initramfs-tools/hooks/
 files/usr/share/initramfs-tools/scripts/local-bottom/klevix-snapshot-overlay usr/share/initramfs-tools/scripts/local-bottom/
 files/etc/apt/apt.conf.d/90klevix-snapshot-menu etc/apt/apt.conf.d/
+files/usr/share/klevix/branding/* usr/share/klevix/branding/
+files/usr/share/fonts/klevix/* usr/share/fonts/klevix/

@@ -83,6 +83,12 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, change nothing")
     parser.add_argument("--autoinstall", type=Path, help="use this autoinstall file instead of searching")
     parser.add_argument("--log", default=DEFAULT_PATH)
+    parser.add_argument("--gui", action="store_true", help="the graphical installer (Qt Quick) instead of text")
+    parser.add_argument(
+        "--unattended-only",
+        action="store_true",
+        help="run an unattended autoinstall if there is one, else exit with status 10 (used by the launcher)",
+    )
     args = parser.parse_args()
 
     log = InstallLog(args.log)
@@ -106,6 +112,13 @@ def main() -> int:
         log(f"autoinstall: {auto.source} (interactive={auto.interactive})")
         if not auto.interactive:
             return run_headless(auto, log, args.dry_run)
+    if args.unattended_only:
+        return 10
+
+    if args.gui:
+        from .gui.app import run as run_gui
+
+        return run_gui(log, dry_run=args.dry_run, preset=auto.config if auto else None)
 
     from .ui.app import InstallerApp
 

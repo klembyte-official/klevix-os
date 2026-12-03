@@ -29,6 +29,5 @@ target_link_libraries(klevix-center PRIVATE klevixui klevixuiplugin)
 
 install(TARGETS klevix-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES org.klevix.center.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES "${KLEVIX_BRANDING_DIR}/klevix-appicon.svg"
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
-        RENAME org.klevix.center.svg)
+# Its own icon in the Klevix family, so the apps tell apart in the taskbar.
+install(FILES org.klevix.center.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

@@ -18,8 +18,8 @@ library=org.kde.breeze
 theme=Breeze
 
 [ksplashrc][KSplash]
-Engine=none
-Theme=None
+Engine=KSplashQML
+Theme=org.klevix.desktop
 
 [Wallpaper]
 Image=Klevix

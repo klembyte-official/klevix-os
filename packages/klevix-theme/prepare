@@ -36,6 +36,11 @@ python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$sddm/backgr
     --logo-width 0.12 --y 0.3 --no-logo $dark
 cp "$branding/svg/klevix-logo-stacked-on-dark.svg" "$branding/svg/klevix-mark.svg" "$sddm/"
 
+# The splash after signing in continues the login screen: same light, same logo.
+splash=files/usr/share/plasma/look-and-feel/org.klevix.desktop/contents/splash/images
+mkdir -p "$splash"
+cp "$sddm/background.png" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$splash/"
+
 # KDE reads colours from kdeglobals itself; the scheme name alone changes
 # nothing. Put the Klevix Dark colours into the shipped defaults.
 {

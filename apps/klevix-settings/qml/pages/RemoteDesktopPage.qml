@@ -21,6 +21,10 @@ Page {
 
     property bool known: false
     property bool active: false
+    // False when remote desktop was turned on elsewhere (KDE's settings page):
+    // then the firewall is still closed for it.
+    property bool configured: true
+    property bool firewallOn: true
     // The list and headless choice as last applied, to spot unsaved changes.
     property var appliedAllowed: []
     property bool appliedHeadless: false
@@ -123,7 +127,17 @@ Page {
         onEvent: data => {
             if (data.event === "remote-desktop") {
                 page.active = !!data.active
+                page.configured = data.configured !== false
+                page.firewallOn = data.firewall !== false
                 page.known = true
+                // Without the rules (they need root), the addresses Klevix opened.
+                if (!data.rules_known && data.allowed) {
+                    for (const source of data.allowed) {
+                        if (page.allowed.indexOf(source) < 0) page.allowed = page.allowed.concat([source])
+                    }
+                    page.appliedAllowed = page.allowed.slice()
+                    page.save()
+                }
             } else if (data.event === "rule") {
                 // "3389/tcp ALLOW 203.0.113.7 # Remote desktop": keep internet addresses.
                 const words = (data.message || "").trim().split(/\s+/)
@@ -163,7 +177,17 @@ Page {
     PageIntro {
         iconName: "network-server-symbolic"
         title: "Reach this computer from anywhere you allow"
-        text: "Connect with any Remote Desktop (RDP) app to this computer's address, port 3389. It's reachable from your local network, and from the internet only from the addresses you list below."
+        text: "Connect with any Remote Desktop (RDP) app to this computer's address, port 3389. It's reachable from your local network. To connect over the internet, add the IP address you connect from under “Connect from the internet” below."
+    }
+
+    Banner {
+        Layout.fillWidth: true
+        visible: page.known && page.active && page.firewallOn && !page.configured
+        tone: "warning"
+        title: "The firewall still blocks remote desktop"
+        text: "Remote desktop was turned on outside Klevix Settings, so nobody can connect yet. Add the internet addresses you connect from below, then open the firewall."
+        actionText: page.busy ? "" : "Open the firewall"
+        onAction: actionCli.run(page.enableArgs(), true)
     }
 
     RowGroup {
@@ -221,7 +245,7 @@ Page {
         }
     }
 
-    SectionLabel { text: "Allowed internet addresses" }
+    SectionLabel { text: "Connect from the internet: allowed addresses" }
 
     Card {
         Layout.fillWidth: true
@@ -322,7 +346,7 @@ Page {
                 Layout.margins: 16
                 KTextField {
                     id: addressField
-                    placeholderText: "IP address or range, like 203.0.113.7"
+                    placeholderText: "Your home or office IP address, like 203.0.113.7"
                     iconName: "list-add-symbolic"
                     enabled: !page.busy
                     Layout.fillWidth: true

@@ -77,8 +77,8 @@ class MigrationTests(unittest.TestCase):
 
     def test_fresh_user_only_gets_the_stamp(self):
         self.run_script()
-        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
-        self.assertFalse((self.state / "backup-2").exists())
+        self.assertEqual((self.state / "desktop-version").read_text(), "3\n")
+        self.assertFalse((self.state / "backup-3").exists())
 
     def test_existing_user_gets_the_klevix_layout_and_keeps_their_settings(self):
         self.write("plasma-org.kde.plasma.desktop-appletsrc", "[Containments][1]\nplugin=org.kde.panel\n")
@@ -93,7 +93,7 @@ class MigrationTests(unittest.TestCase):
 
         self.run_script()
 
-        backup = self.state / "backup-2"
+        backup = self.state / "backup-3"
         self.assertFalse((self.config / "plasma-org.kde.plasma.desktop-appletsrc").exists())
         self.assertFalse((self.config / "plasmashellrc").exists())
         self.assertFalse((self.config / "kdedefaults").exists())
@@ -124,7 +124,7 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("Delay=0.7", plasma)
 
         self.assertEqual((self.config / "kxkbrc").read_text(), "[Layout]\nLayoutList=us,de\n")
-        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+        self.assertEqual((self.state / "desktop-version").read_text(), "3\n")
 
     def test_runs_once(self):
         self.run_script()
@@ -140,7 +140,7 @@ class MigrationTests(unittest.TestCase):
         self.write("plasma-org.kde.plasma.desktop-appletsrc", "[Containments][1]\n")
         self.run_script()
         self.assertFalse((self.config / "plasma-org.kde.plasma.desktop-appletsrc").exists())
-        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+        self.assertEqual((self.state / "desktop-version").read_text(), "3\n")
 
     def test_version_1_user_gets_explorer_and_keeps_layout_and_look(self):
         self.state.mkdir(parents=True)
@@ -160,7 +160,7 @@ class MigrationTests(unittest.TestCase):
 
         self.run_script()
 
-        self.assertEqual((self.state / "desktop-version").read_text(), "2\n")
+        self.assertEqual((self.state / "desktop-version").read_text(), "3\n")
         layout = (self.config / "plasma-org.kde.plasma.desktop-appletsrc").read_text()
         self.assertIn(
             "launchers=applications:org.klevix.explorer.desktop,applications:org.klevix.center.desktop",
@@ -176,6 +176,26 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(
             (self.state / "backup-2/plasma-org.kde.plasma.desktop-appletsrc").read_text(), applets
         )
+
+    def test_version_2_user_gets_the_klevix_splash(self):
+        self.state.mkdir(parents=True)
+        (self.state / "desktop-version").write_text("2\n")
+        splash = "[KSplash]\nEngine=KSplashQML\nTheme=org.kde.breeze.desktop\n\n[Other]\nKeep=1\n"
+        self.write("ksplashrc", splash)
+        (self.config / "kdedefaults").mkdir()
+        (self.config / "kdedefaults/ksplashrc").write_text("[KSplash]\nTheme=org.kde.breeze.desktop\n")
+        self.write("kdeglobals", KDEGLOBALS)
+
+        self.run_script()
+
+        self.assertEqual((self.state / "desktop-version").read_text(), "3\n")
+        left = (self.config / "ksplashrc").read_text()
+        self.assertNotIn("Engine", left)
+        self.assertNotIn("breeze", left)
+        self.assertIn("Keep=1", left)
+        self.assertNotIn("breeze", (self.config / "kdedefaults/ksplashrc").read_text())
+        self.assertEqual((self.state / "backup-3/ksplashrc").read_text(), splash)
+        self.assertEqual((self.config / "kdeglobals").read_text(), KDEGLOBALS)
 
     def test_leaves_nothing_in_the_session_environment(self):
         env = self.run_script()

@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# The image must build without the published Klevix apt repository (it may
+# not hold this version yet, and live-build refreshes apt at the end of the
+# chroot stage). apt ignores sources files without the .sources suffix, so
+# park ours; the installer restores it on the installed system.
+set -e
+src=/etc/apt/sources.list.d/klevix.sources
+[ -f "$src" ] && mv "$src" "$src.parked"

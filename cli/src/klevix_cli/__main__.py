@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import doctor, remote_desktop, snapshots
+from . import doctor, remote_desktop, snapshots, theme
 from .common import (
     EXIT_CONFIRM,
     EXIT_FAILED,
@@ -210,6 +210,15 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("update", help="take a snapshot, then update the system and apps")
     p.add_argument("--check", action="store_true", help="only count the available updates")
     p.set_defaults(func=cmd_update)
+    p = sub.add_parser("theme", help="dark or light, accent colour, lite mode")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dark", dest="mode", action="store_const", const="dark", help="dark mode (the default)"
+    )
+    mode.add_argument("--light", dest="mode", action="store_const", const="light", help="light mode")
+    p.add_argument("--accent", metavar="#RRGGBB", help="accent colour, or 'default' for Spark Orange")
+    p.add_argument("--lite", choices=["on", "off"], help="lite mode: no blur or animations")
+    p.set_defaults(func=theme.command, mode=None)
     p = sub.add_parser("remote-desktop", help="remote desktop (RDP): on, off or status")
     p.add_argument("state", choices=["on", "off", "status"])
     p.add_argument(

@@ -56,6 +56,8 @@ ApplicationWindow {
         page.forceActiveFocus()
         focusTimer.restart()
     }
+    // Development aid (tools/gui_check.py): render the whole window, popups included.
+    function grabTo(path) { contentItem.parent.grabToImage(result => result.saveToFile(path)) }
     Timer { id: focusTimer; interval: 50; onTriggered: { const p = pages.itemAt(win.step); if (p.firstField) p.firstField.forceActiveFocus() } }
 
     Shortcut { sequences: ["Return", "Enter"]; enabled: !eraseDialog.visible && !logPopup.visible; onActivated: win.next() }
@@ -106,13 +108,67 @@ ApplicationWindow {
             border.color: combo.activeFocus ? win.spark : win.line
         }
         delegate: ItemDelegate {
-            width: combo.width
+            width: ListView.view ? ListView.view.width : combo.width
             highlighted: combo.highlightedIndex === index
-            contentItem: Label { text: modelData.label; color: highlighted ? win.night : win.mist; elide: Text.ElideRight }
+            leftPadding: 12
+            contentItem: Label {
+                text: modelData.label
+                color: highlighted ? win.night : (combo.currentIndex === index ? win.spark : win.mist)
+                font.weight: combo.currentIndex === index ? Font.DemiBold : Font.Normal
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
             background: Rectangle { color: highlighted ? win.spark : "transparent"; radius: 6 }
         }
-        popup.background: Rectangle { color: win.raised2; radius: 10; border.color: win.line }
-        popup.height: Math.min(360, contentItem.implicitHeight + 12)
+        popup: Popup {
+            y: combo.height + 4
+            width: combo.width
+            padding: 6
+            implicitHeight: Math.min(360, list.contentHeight + topPadding + bottomPadding)
+            onOpened: list.positionViewAtIndex(combo.currentIndex, ListView.Center)
+            contentItem: ListView {
+                id: list
+                clip: true
+                implicitHeight: contentHeight
+                model: combo.popup.visible ? combo.delegateModel : null
+                currentIndex: combo.highlightedIndex
+                highlightMoveDuration: 0
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+            }
+            background: Rectangle { color: win.raised2; radius: 10; border.color: win.line }
+        }
+
+        function openList() { popup.open() }
+        function closeList() { popup.close() }
+
+        // Type to search: "amst" finds Europe/Amsterdam, "ned" Nederlands.
+        property string typed: ""
+        Timer { id: typedReset; interval: 1200; onTriggered: combo.typed = "" }
+        function search(text) {
+            const needle = text.toLowerCase()
+            const items = combo.model
+            for (let pass = 0; pass < 2; pass++) {
+                for (let i = 0; i < items.length; i++) {
+                    const label = items[i].label.toLowerCase()
+                    const words = label.split(/[\s\/()_,-]+/)
+                    const hit = pass === 0 ? words.some(w => w.startsWith(needle)) : label.includes(needle)
+                    if (hit) return i
+                }
+            }
+            return -1
+        }
+        Keys.onPressed: event => {
+            if (event.text.length !== 1 || event.text < " " || event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return
+            typed += event.text
+            typedReset.restart()
+            const index = search(typed)
+            if (index >= 0) {
+                if (popup.visible) highlightedIndex = index
+                else { currentIndex = index; activated(index) }
+            }
+            event.accepted = true
+        }
     }
 
     component Toggle: CheckBox {
@@ -275,6 +331,7 @@ ApplicationWindow {
                     FieldLabel { text: "Language" }
                     Choice {
                         id: language
+                        objectName: "language"
                         model: installer.languages
                         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(installer.preset.locale))
                         onActivated: if (!langPage.tzTouched) timezone.currentIndex = timezone.indexOfValue(installer.defaultTimezone(currentValue))
@@ -282,6 +339,7 @@ ApplicationWindow {
                     FieldLabel { text: "Keyboard layout" }
                     Choice {
                         id: keyboard
+                        objectName: "keyboard"
                         model: installer.keyboards
                         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(installer.preset.keyboard))
                     }
@@ -289,6 +347,7 @@ ApplicationWindow {
                     FieldLabel { text: "Time zone" }
                     Choice {
                         id: timezone
+                        objectName: "timezone"
                         model: installer.timezones
                         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(installer.preset.timezone !== "Etc/UTC" ? installer.preset.timezone : installer.defaultTimezone(installer.preset.locale)))
                         onActivated: langPage.tzTouched = true

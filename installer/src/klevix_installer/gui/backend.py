@@ -17,7 +17,7 @@ import time
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from .. import catalog, network
-from ..engine import InstallError, Installer
+from ..engine import Installer, InstallError
 from ..hardware import Machine, is_online
 from ..log import InstallLog
 from ..model import (
@@ -253,11 +253,22 @@ class Backend(QObject):
         disk = next((d for d in m.disks if d.path == c.disk.device), None)
         lang = next((n for loc, n, _ in catalog.LANGUAGES if loc == c.locale), c.locale)
         kb = next(
-            (lb for lay, var, lb in catalog.KEYBOARDS if (lay, var) == (c.keyboard.layout, c.keyboard.variant)),
+            (
+                lb
+                for lay, var, lb in catalog.KEYBOARDS
+                if (lay, var) == (c.keyboard.layout, c.keyboard.variant)
+            ),
             c.keyboard.layout,
         )
-        net = {"dhcp": "Automatic (DHCP)", "static": f"Manual: {c.network.static.address}", "offline": "No network"}
-        extras = [catalog.BROWSER_LABELS[c.options.browser], catalog.BUNDLE_LABELS[c.options.bundle].split(":")[0]]
+        net = {
+            "dhcp": "Automatic (DHCP)",
+            "static": f"Manual: {c.network.static.address}",
+            "offline": "No network",
+        }
+        extras = [
+            catalog.BROWSER_LABELS[c.options.browser],
+            catalog.BUNDLE_LABELS[c.options.bundle].split(":")[0],
+        ]
         if c.options.lite:
             extras.append("lite mode")
         if c.options.backports_kernel:

@@ -83,7 +83,9 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, change nothing")
     parser.add_argument("--autoinstall", type=Path, help="use this autoinstall file instead of searching")
     parser.add_argument("--log", default=DEFAULT_PATH)
-    parser.add_argument("--gui", action="store_true", help="the graphical installer (Qt Quick) instead of text")
+    parser.add_argument(
+        "--gui", action="store_true", help="the graphical installer (Qt Quick) instead of text"
+    )
     parser.add_argument(
         "--unattended-only",
         action="store_true",

@@ -66,5 +66,7 @@ def run(
 
         screenshot_dir.mkdir(parents=True, exist_ok=True)
         target = screenshot_dir / f"step-{start_step + 1}.png"
-        QTimer.singleShot(900, lambda: (window.screen().grabWindow(window.winId()).save(str(target)), app.quit()))
+        QTimer.singleShot(
+            900, lambda: (window.screen().grabWindow(window.winId()).save(str(target)), app.quit())
+        )
     return app.exec()

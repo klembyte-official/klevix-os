@@ -36,8 +36,8 @@ PlasmoidItem {
     toolTipMainText: "Start"
     toolTipSubText: "Apps, search and your system"
 
-    onExpandedChanged: {
-        if (expanded) {
+    onExpandedChanged: () => {
+        if (root.expanded) {
             rootModel.refresh()
             searchText = ""
             showAllApps = false

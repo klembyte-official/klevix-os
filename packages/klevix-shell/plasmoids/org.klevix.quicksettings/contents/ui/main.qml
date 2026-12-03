@@ -31,7 +31,7 @@ PlasmoidItem {
     toolTipMainText: "Quick settings"
     toolTipSubText: "Network, sound, power and notifications"
 
-    onExpandedChanged: if (expanded) refresh()
+    onExpandedChanged: () => { if (root.expanded) refresh() }
 
     // Runs a command; the callback gets its standard output.
     P5Support.DataSource {

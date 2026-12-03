@@ -37,8 +37,8 @@ and uninstalls are reported with `POST /center/installs` when signed in.
 Built: System, Appearance (dark/light, accent, lite mode), Display, Sound,
 Bluetooth, Network and firewall (SSH switch), Remote desktop (wraps
 `klevix remote-desktop`, allowed internet addresses, headless mode, the
-remote sign-in password; KRdp runs on Plasma's own screen sharing, so no
-permission prompt appears on the computer's screen), Power,
+remote sign-in password; the first connection asks for permission once on
+the computer's own screen), Power,
 Apps, Accounts, Privacy (telemetry and crash reports, both off by default),
 Updates (notify or automatic), Accessibility and About, with search across
 pages. KDE System Settings stays for expert options.

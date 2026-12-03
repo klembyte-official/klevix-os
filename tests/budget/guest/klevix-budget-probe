@@ -103,24 +103,6 @@ screenshots() {
     as_user() { timeout 30 runuser -u "$user" -- env "${session_env[@]}" "$@"; }
     call() { as_user dbus-send --session --print-reply=literal --dest="$1" "$2" "$3" "${@:4}"; }
 
-    # A larger screen if the virtual display offers one (default VGA: up to 1920x1200).
-    if command -v kscreen-doctor >/dev/null; then
-        local mode
-        mode=$(as_user kscreen-doctor -j 2>/dev/null | python3 -c '
-import json, sys
-for out in json.load(sys.stdin).get("outputs", []):
-    if not out.get("enabled"):
-        continue
-    for want in ((1920, 1080), (1600, 900)):
-        for m in out.get("modes", []):
-            size = m.get("size", {})
-            if (size.get("width"), size.get("height")) == want:
-                print("output.%s.mode.%s" % (out["name"], m["id"]))
-                sys.exit()
-' 2>/dev/null)
-        [ -n "$mode" ] && as_user kscreen-doctor "$mode" >/dev/null 2>&1 && sleep 4
-    fi
-
     shot desktop
 
     if call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu >/dev/null 2>&1; then

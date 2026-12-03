@@ -29,9 +29,9 @@ They are taken in the same boot, only after the probe has printed its
 measurement, so they never change the numbers. The probe opens each view as
 the auto-login user (desktop, start menu, quick settings, Klevix Center,
 Settings), prints `KLEVIX-SHOT <name>` on the serial console, and the host
-saves QEMU's screen over QMP as `out/test/screenshots/NN-<name>.png`. If the
-virtual display offers it, the probe switches to 1920x1080 (else 1600x900)
-first. CI uploads them as the `screenshots` artifact. Test installs create
+saves QEMU's screen over QMP as `out/test/screenshots/NN-<name>.png`, at the
+resolution Plasma picked (changing the mode first made the captured frame
+freeze). For each app it also logs whether it is running. CI uploads them as the `screenshots` artifact. Test installs create
 `/etc/klevix/no-welcome`, so the Welcome app stays closed.
 
 ## QEMU on Windows (manual)

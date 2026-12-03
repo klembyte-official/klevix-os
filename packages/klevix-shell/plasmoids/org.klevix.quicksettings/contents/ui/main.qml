@@ -110,138 +110,146 @@ PlasmoidItem {
 
     // --- The panel -------------------------------------------------------------------------
 
-    fullRepresentation: ColumnLayout {
+    // A plain item as the popup's root: Plasma sizes the popup from its Layout hints.
+    fullRepresentation: Item {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 24
         Layout.preferredHeight: Kirigami.Units.gridUnit * 34
-        spacing: Kirigami.Units.largeSpacing
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 20
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 24
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 3
-            columnSpacing: Kirigami.Units.smallSpacing
-            rowSpacing: Kirigami.Units.smallSpacing
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.largeSpacing
 
-            Tile {
-                text: "Wifi"; iconName: "network-wireless"; on: root.wifiOn
-                onSwitched: { exec.run("nmcli radio wifi " + (root.wifiOn ? "off" : "on")); root.wifiOn = !root.wifiOn }
-            }
-            Tile {
-                text: "Bluetooth"; iconName: "preferences-system-bluetooth"; on: root.bluetoothOn
-                onSwitched: { exec.run("rfkill " + (root.bluetoothOn ? "block" : "unblock") + " bluetooth"); root.bluetoothOn = !root.bluetoothOn }
-            }
-            Tile {
-                text: "Do not disturb"; iconName: "notifications-disabled"; on: notificationSettings.notificationsInhibitedByApplication || notificationSettings.notificationsInhibitedUntil > new Date()
-                onSwitched: root.shortcut("plasmashell", "toggle do not disturb")
-            }
-            Tile { text: "Night light"; iconName: "redshift-status-on"; on: false; momentary: true; onSwitched: root.shortcut("kwin", "Toggle Night Color") }
-            Tile {
-                text: "Hotspot"; iconName: "network-wireless-hotspot"; on: false; momentary: true; visible: root.hasWifi
-                onSwitched: exec.run("nmcli device wifi hotspot ssid klevix-hotspot")
-            }
-            Tile {
-                text: "Game mode"; iconName: "input-gaming"; on: root.profile === "performance"
-                onSwitched: exec.run("klevix profile " + (root.profile === "performance" ? "auto" : "gaming"), () => root.refresh())
-            }
-        }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 3
+                columnSpacing: Kirigami.Units.smallSpacing
+                rowSpacing: Kirigami.Units.smallSpacing
 
-        // Power profile.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            PC3.Label { text: "Power"; Layout.preferredWidth: Kirigami.Units.gridUnit * 5 }
-            Repeater {
-                model: [{ id: "performance", label: "Gaming" }, { id: "balanced", label: "Efficient" }, { id: "power-saver", label: "Quiet" }]
-                PC3.Button {
-                    Layout.fillWidth: true
-                    text: modelData.label
-                    checkable: true
-                    checked: root.profile === modelData.id
-                    onClicked: exec.run("powerprofilesctl set " + modelData.id, () => root.refresh())
+                Tile {
+                    text: "Wifi"; iconName: "network-wireless"; on: root.wifiOn
+                    onSwitched: { exec.run("nmcli radio wifi " + (root.wifiOn ? "off" : "on")); root.wifiOn = !root.wifiOn }
+                }
+                Tile {
+                    text: "Bluetooth"; iconName: "preferences-system-bluetooth"; on: root.bluetoothOn
+                    onSwitched: { exec.run("rfkill " + (root.bluetoothOn ? "block" : "unblock") + " bluetooth"); root.bluetoothOn = !root.bluetoothOn }
+                }
+                Tile {
+                    text: "Do not disturb"; iconName: "notifications-disabled"; on: notificationSettings.notificationsInhibitedByApplication || notificationSettings.notificationsInhibitedUntil > new Date()
+                    onSwitched: root.shortcut("plasmashell", "toggle do not disturb")
+                }
+                Tile { text: "Night light"; iconName: "redshift-status-on"; on: false; momentary: true; onSwitched: root.shortcut("kwin", "Toggle Night Color") }
+                Tile {
+                    text: "Hotspot"; iconName: "network-wireless-hotspot"; on: false; momentary: true; visible: root.hasWifi
+                    onSwitched: exec.run("nmcli device wifi hotspot ssid klevix-hotspot")
+                }
+                Tile {
+                    text: "Game mode"; iconName: "input-gaming"; on: root.profile === "performance"
+                    onSwitched: exec.run("klevix profile " + (root.profile === "performance" ? "auto" : "gaming"), () => root.refresh())
                 }
             }
-        }
 
-        // Sound: volume, mute, output.
-        RowLayout {
-            Layout.fillWidth: true
-            PC3.ToolButton {
-                icon.name: root.muted ? "audio-volume-muted" : "audio-volume-high"
-                onClicked: { exec.run("pactl set-sink-mute @DEFAULT_SINK@ toggle"); root.muted = !root.muted }
-                Accessible.name: root.muted ? "Unmute" : "Mute"
-            }
-            PC3.Slider {
+            // Power profile.
+            RowLayout {
                 Layout.fillWidth: true
-                from: 0; to: 100; stepSize: 1
-                value: root.volume
-                onMoved: exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
-                Accessible.name: "Volume"
+                spacing: Kirigami.Units.smallSpacing
+                PC3.Label { text: "Power"; Layout.preferredWidth: Kirigami.Units.gridUnit * 5 }
+                Repeater {
+                    model: [{ id: "performance", label: "Gaming" }, { id: "balanced", label: "Efficient" }, { id: "power-saver", label: "Quiet" }]
+                    PC3.Button {
+                        Layout.fillWidth: true
+                        text: modelData.label
+                        checkable: true
+                        checked: root.profile === modelData.id
+                        onClicked: exec.run("powerprofilesctl set " + modelData.id, () => root.refresh())
+                    }
+                }
             }
-            PC3.Label { text: root.volume + "%"; Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5 }
-        }
-        PC3.ComboBox {
-            Layout.fillWidth: true
-            visible: root.outputs.length > 1
-            model: root.outputs
-            textRole: "label"
-            onActivated: index => exec.run("pactl set-default-sink " + root.outputs[index].name)
-            Accessible.name: "Sound output"
-        }
-        PC3.Button {
-            Layout.fillWidth: true
-            text: "Volume per app…"
-            icon.name: "audio-card"
-            flat: true
-            onClicked: { root.expanded = false; exec.run("systemsettings kcm_pulseaudio") }
-        }
 
-        // Brightness (laptops and external screens that support it).
-        RowLayout {
-            Layout.fillWidth: true
-            visible: root.brightnessMax > 0
-            Kirigami.Icon { source: "brightness-high"; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Layout.preferredWidth }
-            PC3.Slider {
+            // Sound: volume, mute, output.
+            RowLayout {
                 Layout.fillWidth: true
-                from: 1; to: root.brightnessMax
-                onMoved: exec.run("dbus-send --session --type=method_call --dest=org.kde.Solid.PowerManagement"
-                                  + " /org/kde/Solid/PowerManagement/Actions/BrightnessControl"
-                                  + " org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness int32:" + Math.round(value))
-                Accessible.name: "Brightness"
+                PC3.ToolButton {
+                    icon.name: root.muted ? "audio-volume-muted" : "audio-volume-high"
+                    onClicked: { exec.run("pactl set-sink-mute @DEFAULT_SINK@ toggle"); root.muted = !root.muted }
+                    Accessible.name: root.muted ? "Unmute" : "Mute"
+                }
+                PC3.Slider {
+                    Layout.fillWidth: true
+                    from: 0; to: 100; stepSize: 1
+                    value: root.volume
+                    onMoved: exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
+                    Accessible.name: "Volume"
+                }
+                PC3.Label { text: root.volume + "%"; Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5 }
             }
-        }
-
-        Kirigami.Separator { Layout.fillWidth: true }
-
-        // Notifications.
-        RowLayout {
-            Layout.fillWidth: true
-            Kirigami.Heading { text: "Notifications"; level: 4; Layout.fillWidth: true }
-            PC3.Button { text: "Clear all"; flat: true; visible: notifications.count > 0; onClicked: notifications.clear(NotificationManager.Notifications.ClearExpired) }
-        }
-        ListView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: Kirigami.Units.smallSpacing
-            model: notifications
-            PC3.Label {
-                anchors.centerIn: parent
-                visible: parent.count === 0
-                text: "No notifications"
-                opacity: 0.6
+            PC3.ComboBox {
+                Layout.fillWidth: true
+                visible: root.outputs.length > 1
+                model: root.outputs
+                textRole: "label"
+                onActivated: index => exec.run("pactl set-default-sink " + root.outputs[index].name)
+                Accessible.name: "Sound output"
             }
-            delegate: Rectangle {
-                width: ListView.view.width
-                height: body.implicitHeight + Kirigami.Units.largeSpacing * 2
-                radius: Kirigami.Units.cornerRadius * 3
-                color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
-                ColumnLayout {
-                    id: body
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.largeSpacing
-                    spacing: 2
-                    PC3.Label { text: model.applicationName || ""; opacity: 0.7; font: Kirigami.Theme.smallFont }
-                    PC3.Label { text: model.summary || ""; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    PC3.Label { text: model.body || ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; textFormat: Text.StyledText }
+            PC3.Button {
+                Layout.fillWidth: true
+                text: "Volume per app…"
+                icon.name: "audio-card"
+                flat: true
+                onClicked: { root.expanded = false; exec.run("systemsettings kcm_pulseaudio") }
+            }
+
+            // Brightness (laptops and external screens that support it).
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.brightnessMax > 0
+                Kirigami.Icon { source: "brightness-high"; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Layout.preferredWidth }
+                PC3.Slider {
+                    Layout.fillWidth: true
+                    from: 1; to: root.brightnessMax
+                    onMoved: exec.run("dbus-send --session --type=method_call --dest=org.kde.Solid.PowerManagement"
+                                      + " /org/kde/Solid/PowerManagement/Actions/BrightnessControl"
+                                      + " org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness int32:" + Math.round(value))
+                    Accessible.name: "Brightness"
+                }
+            }
+
+            Kirigami.Separator { Layout.fillWidth: true }
+
+            // Notifications.
+            RowLayout {
+                Layout.fillWidth: true
+                Kirigami.Heading { text: "Notifications"; level: 4; Layout.fillWidth: true }
+                PC3.Button { text: "Clear all"; flat: true; visible: notifications.count > 0; onClicked: notifications.clear(NotificationManager.Notifications.ClearExpired) }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: Kirigami.Units.smallSpacing
+                model: notifications
+                PC3.Label {
+                    anchors.centerIn: parent
+                    visible: parent.count === 0
+                    text: "No notifications"
+                    opacity: 0.6
+                }
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: body.implicitHeight + Kirigami.Units.largeSpacing * 2
+                    radius: Kirigami.Units.cornerRadius * 3
+                    color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
+                    ColumnLayout {
+                        id: body
+                        anchors.fill: parent
+                        anchors.margins: Kirigami.Units.largeSpacing
+                        spacing: 2
+                        PC3.Label { text: model.applicationName || ""; opacity: 0.7; font: Kirigami.Theme.smallFont }
+                        PC3.Label { text: model.summary || ""; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        PC3.Label { text: model.body || ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; textFormat: Text.StyledText }
+                    }
                 }
             }
         }

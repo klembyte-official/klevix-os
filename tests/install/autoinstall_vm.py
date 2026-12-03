@@ -78,6 +78,14 @@ def make_stick(path: Path, budget: bool) -> None:
     else:
         helper, guest = "klevix-test-check", HERE / "guest"
     late = late_commands(helper)
+    # Test machines: the Welcome app stays closed (it checks this file).
+    late += '  - mkdir -p "$TARGET/etc/klevix" && touch "$TARGET/etc/klevix/no-welcome"\n'
+    # ... and the daily jobs stay off, so the update check never holds the apt
+    # lock while the test runs its own `klevix update`.
+    late += (
+        "  - for t in klevix-update-check.timer klevix-telemetry.timer; do "
+        'ln -sf /dev/null "$TARGET/etc/systemd/system/$t"; done\n'
+    )
     if budget:
         # The budget is measured on the desktop: the test user logs in by itself.
         late += (

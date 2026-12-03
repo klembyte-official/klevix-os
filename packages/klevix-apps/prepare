@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+# Run by build/packages.sh in a copy of this directory: bring in the app
+# sources and the logo library files they embed (logos are used unchanged).
+set -e
+rm -rf apps desktop
+cp -a "$KLEVIX_ROOT/apps" apps
+mkdir -p desktop/branding
+cp -a "$KLEVIX_ROOT/desktop/branding/svg" "$KLEVIX_ROOT/desktop/branding/animated" desktop/branding/
+rm -rf apps/*/build apps/build

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+[Unit]
+Description=Show a notification about new Klevix updates
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/klevix/notify-updates

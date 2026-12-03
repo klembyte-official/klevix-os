@@ -5,7 +5,7 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="favorites" type="StringList">
-      <default>applications:org.kde.dolphin.desktop,applications:org.wezfurlong.wezterm.desktop,applications:systemsettings.desktop,applications:org.kde.plasma-systemmonitor.desktop,applications:org.kde.spectacle.desktop,applications:org.kde.kwrite.desktop,applications:org.kde.okular.desktop,applications:org.kde.gwenview.desktop,applications:firefox-esr.desktop,applications:org.kde.ark.desktop</default>
+      <default>applications:org.klevix.center.desktop,applications:org.klevix.settings.desktop,applications:org.kde.dolphin.desktop,applications:org.wezfurlong.wezterm.desktop,applications:firefox-esr.desktop,applications:org.kde.gwenview.desktop,applications:org.kde.okular.desktop,applications:org.kde.kwrite.desktop,applications:org.kde.spectacle.desktop,applications:org.kde.ark.desktop</default>
     </entry>
     <entry name="favoritesPortedToKAstats" type="Bool">
       <default>false</default>

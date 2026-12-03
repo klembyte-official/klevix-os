@@ -1,12 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Daily: look for updates and write the count for the start menu, Klevix
+# Center and the update notification. With "klevix update --mode auto" it also
+# installs them (after a snapshot). Never restarts the computer, and holds off
+# shutdown and sleep while packages are being changed.
 [Unit]
-Description=Check for Klevix updates (count only, installs nothing)
+Description=Check for Klevix updates
 After=network-online.target
 Wants=network-online.target
-ConditionACPower=true
+ConditionPathExists=/usr/bin/klevix
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/klevix update --check
-Nice=19
-IOSchedulingClass=idle
+ExecStart=/usr/bin/systemd-inhibit --what=shutdown:sleep --who=Klevix --why="Updating the system" --mode=block /usr/bin/klevix update --scheduled
+# Low priority, but never starved: dpkg must not be stuck halfway.
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# An install is never cut off by a timeout.
+TimeoutStartSec=infinity

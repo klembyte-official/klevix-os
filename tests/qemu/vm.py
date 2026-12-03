@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Klembyte
-"""Start QEMU, read its serial console and type into it."""
+"""Start QEMU, read its serial console, type into it and take screenshots."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -43,6 +46,7 @@ class VMConfig:
     drives: list[Drive] = field(default_factory=list)
     vars_file: Path | None = None  # keep UEFI variables across boots
     extra_args: list[str] = field(default_factory=list)
+    qmp: bool = False  # a QMP socket for screenshots (VM.screenshot)
 
 
 def kvm_available() -> bool:
@@ -67,6 +71,7 @@ class VM:
         self._tmp = tempfile.TemporaryDirectory(prefix="klevix-vm-")
         self.workdir = Path(self._tmp.name)
         self.sock_path = self.workdir / "serial.sock"
+        self.qmp_path = self.workdir / "qmp.sock"
         self.proc: subprocess.Popen | None = None
         self.sock: socket.socket | None = None
         self.started = 0.0
@@ -87,6 +92,9 @@ class VM:
             "chardev:ser0",
         ]
         cmd += ["-monitor", "none", "-device", "qemu-xhci,id=xhci"]
+        if cfg.qmp:
+            # Host side only: the guest sees no difference.
+            cmd += ["-qmp", f"unix:{self.qmp_path},server=on,wait=off"]
         cmd += ["-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0"]
 
         if cfg.firmware.startswith("uefi"):
@@ -170,6 +178,18 @@ class VM:
         assert self.sock is not None
         self.sock.sendall(text.encode())
 
+    def screenshot(self, png: Path, timeout: float = 20) -> tuple[int, int]:
+        """Save the guest's screen as a PNG (needs VMConfig.qmp); returns its size."""
+        if not self.cfg.qmp:
+            raise VMError("screenshots need VMConfig(qmp=True)")
+        ppm = self.workdir / "screen.ppm"
+        ppm.unlink(missing_ok=True)
+        qmp_command(self.qmp_path, "screendump", {"filename": str(ppm)}, timeout)
+        width, height, png_bytes = ppm_to_png(ppm.read_bytes())
+        png.parent.mkdir(parents=True, exist_ok=True)
+        png.write_bytes(png_bytes)
+        return width, height
+
     def wait_exit(self, timeout: float) -> int:
         assert self.proc is not None
         deadline = time.monotonic() + timeout
@@ -206,3 +226,70 @@ def wait_for(cfg: VMConfig, pattern: str, timeout_s: float, log_copy: Path | Non
     with VM(cfg, log_copy) as vm:
         match = vm.expect(pattern, timeout_s)
         return match, vm.elapsed, vm.output
+
+
+def qmp_command(path: Path, command: str, arguments: dict | None = None, timeout: float = 20) -> dict:
+    """Run one QMP command on QEMU's QMP socket and return its result."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        sock.connect(str(path))
+        reader = sock.makefile("rb")
+
+        def reply() -> dict:
+            while True:
+                line = reader.readline()
+                if not line:
+                    raise VMError(f"QMP closed the connection during {command}")
+                message = json.loads(line)
+                if "event" not in message:
+                    return message
+
+        reply()  # the greeting
+        answer: dict = {}
+        for name, args in (("qmp_capabilities", None), (command, arguments)):
+            request: dict = {"execute": name}
+            if args:
+                request["arguments"] = args
+            sock.sendall(json.dumps(request).encode() + b"\n")
+            answer = reply()
+            if "error" in answer:
+                raise VMError(f"QMP {name} failed: {answer['error'].get('desc', answer['error'])}")
+        return answer.get("return", {})
+
+
+def ppm_to_png(ppm: bytes) -> tuple[int, int, bytes]:
+    """Convert a binary PPM (P6, 8 bits per channel, as QEMU's screendump writes) to PNG."""
+    fields: list[bytes] = []
+    pos = 0
+    while len(fields) < 4:
+        while pos < len(ppm) and ppm[pos : pos + 1].isspace():
+            pos += 1
+        if ppm[pos : pos + 1] == b"#":  # a comment runs to the end of the line
+            pos = ppm.index(b"\n", pos) + 1
+            continue
+        start = pos
+        while pos < len(ppm) and not ppm[pos : pos + 1].isspace():
+            pos += 1
+        if start == pos:
+            raise ValueError("truncated PPM header")
+        fields.append(ppm[start:pos])
+    if fields[0] != b"P6" or fields[3] != b"255":
+        raise ValueError("not an 8-bit binary PPM (P6)")
+    width, height = int(fields[1]), int(fields[2])
+    pixels = ppm[pos + 1 :]  # one whitespace byte ends the header
+    stride = width * 3
+    if len(pixels) < stride * height:
+        raise ValueError("truncated PPM pixel data")
+    # Filter type 0 (none) in front of every row.
+    raw = b"".join(b"\x00" + pixels[y * stride : (y + 1) * stride] for y in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )
+    return width, height, png

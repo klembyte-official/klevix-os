@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
 [Unit]
-Description=Check for Klevix updates daily
+Description=Check for Klevix updates every day
 
 [Timer]
+# Well after start-up, so it never competes with the desktop loading.
 OnBootSec=15min
 OnUnitActiveSec=1d
-RandomizedDelaySec=1h
+RandomizedDelaySec=30min
 Persistent=true
 
 [Install]

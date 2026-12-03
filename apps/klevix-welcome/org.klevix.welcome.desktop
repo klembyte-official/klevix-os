@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+[Desktop Entry]
+Type=Application
+Name=Welcome to Klevix
+GenericName=First steps
+Comment=Choose your look, install apps and set your privacy
+Exec=klevix-welcome
+Icon=org.klevix.welcome
+Terminal=false
+Categories=Qt;KDE;System;
+Keywords=welcome;setup;first run;tour;getting started;
+StartupNotify=true

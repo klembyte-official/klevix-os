@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Opens Welcome to Klevix at the first sign-in. It exits at once when
+# ~/.config/klevix/welcome-done or /etc/klevix/no-welcome exists.
+[Desktop Entry]
+Type=Application
+Name=Welcome to Klevix
+Exec=klevix-welcome --first-run
+Icon=org.klevix.welcome
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

@@ -35,6 +35,8 @@ grub-btrfs
 systemd-sysv
 systemd-zram-generator
 systemd-oomd
+# Crash dumps (socket activated) for opt-in crash reports
+systemd-coredump
 sudo
 locales
 console-setup

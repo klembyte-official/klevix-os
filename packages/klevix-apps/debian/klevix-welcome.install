@@ -1,0 +1,4 @@
+usr/bin/klevix-welcome
+usr/share/applications/org.klevix.welcome.desktop
+usr/share/icons/hicolor/scalable/apps/org.klevix.welcome.svg
+etc/xdg/autostart/org.klevix.welcome-autostart.desktop

@@ -23,6 +23,12 @@
 #   3. writes the new version to the stamp.
 # A user without a desktop layout yet (first login) only gets the stamp.
 # Raise KLEVIX_DESKTOP_MIGRATION when a new default layout must reach everyone.
+#
+# Later versions only make small changes to a layout migrated before, so the
+# user's own panel, accent and colour choices stay:
+#   2. Klevix Explorer replaces Dolphin: pinned launchers point to it and
+#      Dolphin's Meta+E shortcut is dropped (the Klevix default gives Meta+E to
+#      Klevix Explorer). The changed files are copied to backup-2 first.
 
 klevix_desktop_strip() {
     # stdin: a KDE config file; $1: "group key|key;group key;..." (anchored
@@ -45,7 +51,7 @@ klevix_desktop_strip() {
 }
 
 klevix_desktop_migrate() {
-    KLEVIX_DESKTOP_MIGRATION=1
+    KLEVIX_DESKTOP_MIGRATION=2
     kdm_config=${XDG_CONFIG_HOME:-$HOME/.config}
     kdm_state=${XDG_STATE_HOME:-$HOME/.local/state}/klevix
     kdm_have=0
@@ -60,7 +66,7 @@ klevix_desktop_migrate() {
     printf '%s\n' "$KLEVIX_DESKTOP_MIGRATION" >"$kdm_state/desktop-version.new" &&
         mv -f "$kdm_state/desktop-version.new" "$kdm_state/desktop-version" || return 0
 
-    if [ -e "$kdm_config/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+    if [ "$kdm_have" -lt 1 ] && [ -e "$kdm_config/plasma-org.kde.plasma.desktop-appletsrc" ]; then
         kdm_backup=$kdm_state/backup-$KLEVIX_DESKTOP_MIGRATION
         mkdir -p "$kdm_backup" || return 0
         for kdm_file in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kdedefaults; do
@@ -83,6 +89,27 @@ klevix_desktop_migrate() {
             klevix_desktop_strip "$kdm_rules" <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
                 mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
         done
+    fi
+
+    # 2: Klevix Explorer instead of Dolphin.
+    if [ "$kdm_have" -lt 2 ]; then
+        kdm_backup=$kdm_state/backup-2
+        kdm_file=plasma-org.kde.plasma.desktop-appletsrc
+        if [ -f "$kdm_config/$kdm_file" ] && [ ! -e "$kdm_backup/$kdm_file" ] &&
+            grep -q 'org\.kde\.dolphin\.desktop' "$kdm_config/$kdm_file"; then
+            mkdir -p "$kdm_backup" && cp -p "$kdm_config/$kdm_file" "$kdm_backup/$kdm_file" &&
+                sed 's/applications:org\.kde\.dolphin\.desktop/applications:org.klevix.explorer.desktop/g' \
+                    "$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
+                mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
+        fi
+        kdm_file=kglobalshortcutsrc
+        if [ -f "$kdm_config/$kdm_file" ] && [ ! -e "$kdm_backup/$kdm_file" ] &&
+            grep -q 'org\.kde\.dolphin\.desktop' "$kdm_config/$kdm_file"; then
+            mkdir -p "$kdm_backup" && cp -p "$kdm_config/$kdm_file" "$kdm_backup/$kdm_file" &&
+                klevix_desktop_strip "services..org.kde.dolphin.desktop *" \
+                    <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
+                mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
+        fi
     fi
 }
 

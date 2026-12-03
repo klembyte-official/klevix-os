@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Start KDE's RDP server with Plasma's own screen sharing and input instead
+# of the desktop portal: the portal asks for permission on the computer's own
+# screen at the first connection, which nobody can answer on a computer
+# without one. KWin only grants these to /usr/bin/krdpserver (its desktop
+# file lists them), so this execs the real binary.
+if /usr/bin/krdpserver --help 2>/dev/null | grep -q -- '--plasma'; then
+    exec /usr/bin/krdpserver --plasma "$@"
+fi
+exec /usr/bin/krdpserver "$@"

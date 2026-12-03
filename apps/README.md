@@ -9,7 +9,7 @@ turns them into one binary package each.
 | Klevix Center: home, store (Klevix store + Flathub), your apps, updates, performance and task manager, snapshots, Klevix account | `klevix-center/` | `klevix-center` | Start, the taskbar, Ctrl+Shift+Esc (`--page performance`) |
 | Settings | `klevix-settings/` | `klevix-settings` | Win+I, Start |
 | Welcome (first sign-in, reopen from Start) | `klevix-welcome/` | `klevix-welcome` | autostart once (`--first-run`) |
-| File Explorer | `klevix-explorer/` | — | Dolphin in the Klevix look for now |
+| Klevix Explorer: file manager with tabs, search, Quick Look, the trash and drives | `klevix-explorer/` | `klevix-explorer` | Start, the taskbar, folders (`inode/directory`), Ctrl+N for a new window |
 
 ## Shared design system: `klevix-ui`
 
@@ -29,6 +29,10 @@ app (nothing is loaded at idle):
   website API and the device-code sign-in; the token lives in the keyring),
   `VerifiedDownload` (downloads a store file and refuses it unless its SHA256
   matches the one the website pinned).
+- **Start-up** (`runApp` in `src/appmain.*`): one process per user (a second
+  start hands over to it), `--page`, `--screenshot`; paths given on the
+  command line reach QML as `startArguments`. Apps with `windowPerStart`
+  (the explorer) open a new window per start instead of raising the old one.
 
 Apps never change the system themselves: they call `klevix` (see
 `cli/src/klevix_cli/`), so the CLI and the apps share one implementation.

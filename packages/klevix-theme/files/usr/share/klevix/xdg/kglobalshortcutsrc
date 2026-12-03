@@ -14,7 +14,7 @@ Window Quick Tile Right=Meta+Right,Meta+Right,Quick Tile Window to the Right
 Window Maximize=Meta+Up,Meta+PgUp,Maximize Window
 Window Minimize=Meta+Down,Meta+PgDown,Minimize Window
 
-[services][org.kde.dolphin.desktop]
+[services][org.klevix.explorer.desktop]
 _launch=Meta+E
 
 [services][org.kde.spectacle.desktop]

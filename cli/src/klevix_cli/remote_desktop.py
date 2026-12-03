@@ -144,6 +144,24 @@ def _write_owned(path: Path, text: str, target: Target) -> None:
         raise Failure(f"could not write {path}")
 
 
+def _certificate(target: Target) -> tuple[Path, Path]:
+    """The TLS certificate KRdp needs (only KDE's settings module makes one
+    otherwise): self-signed, ten years, made once, as the user."""
+    folder = target.home / ".local/share/krdpserver"
+    certificate, key = folder / "klevix.crt", folder / "klevix.key"
+    if not shutil.which("openssl"):
+        raise Failure("openssl is missing, so no certificate for remote desktop can be made")
+    script = (
+        'umask 077 && mkdir -p "$1" && { [ -s "$2" ] && [ -s "$3" ] || '
+        'openssl req -nodes -new -x509 -newkey rsa:3072 -keyout "$3" -out "$2" -days 3650 '
+        '-subj "/CN=$(hostname)" -batch; }'
+    )
+    proc = _user(target, ["sh", "-c", script, "sh", str(folder), str(certificate), str(key)])
+    if proc.returncode != 0:
+        raise Failure(f"could not make a certificate for remote desktop: {proc.stderr.strip()}")
+    return certificate, key
+
+
 def command(args, out: Output) -> int:
     target = _target()
 
@@ -157,6 +175,7 @@ def command(args, out: Output) -> int:
             active=active,
             allowed=extra,
             headless=AUTOLOGIN.exists(),
+            user=target.name,
             rules_known=bool(rules),
         )
         for line in rules.splitlines():
@@ -189,6 +208,12 @@ def command(args, out: Output) -> int:
     _config(target, "Autostart", "true")
     _config(target, "AutogenerateCertificates", "true")
     _config(target, "ListenPort", str(PORT))
+    # Sign in with your own user name; the password is the one set in Klevix
+    # Settings (stored in your keyring, where KRdp reads it).
+    _config(target, "Users", target.name)
+    certificate, key = _certificate(target)
+    _config(target, "Certificate", str(certificate))
+    _config(target, "CertificateKey", str(key))
     # Start from a clean set of rules, so removed addresses are closed again.
     for number in sorted(_rdp_rule_numbers(_root_capture(["ufw", "status", "numbered"])), reverse=True):
         _root(["ufw", "--force", "delete", str(number)])
@@ -216,19 +241,16 @@ def command(args, out: Output) -> int:
             _root(["rm", "-f", str(AUTOLOGIN)], check=False)
         _autostart_file(target).unlink(missing_ok=True)
 
-    _user(target, ["systemctl", "--user", "enable", "--now", UNIT])
+    # Restart, so a running server picks up the new settings.
+    _user(target, ["systemctl", "--user", "enable", UNIT])
+    _user(target, ["systemctl", "--user", "restart", UNIT])
     out.event(
         "done",
         "Remote desktop is on, from your local network"
         + (" and " + ", ".join(allowed) if allowed else "")
-        + f".\nOne more step: in System Settings > Remote Desktop, add the account that may sign in "
-        "(your user name and a password for remote sign-in).\n"
-        f"Then connect with Remote Desktop to this computer's address, port {PORT}.",
+        + f".\nSign in as '{target.name}' with the remote sign-in password set in Klevix Settings > "
+        f"Remote desktop, at this computer's address, port {PORT}.",
         allowed=allowed,
         headless=args.headless,
     )
-    if os.geteuid() != 0 and shutil.which("systemsettings") and os.environ.get("WAYLAND_DISPLAY"):
-        subprocess.Popen(
-            ["systemsettings", "kcm_krdpserver"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
     return EXIT_OK

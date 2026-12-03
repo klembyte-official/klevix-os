@@ -39,11 +39,15 @@ Item {
             if (id !== requestId) return
             loading = false
             if (!ok) {
+                // The Klevix apps are listed even offline.
+                if (reset && (cat.label === "System" || query)) apps = Store.systemApps(query)
                 error = status === 0 ? "You seem to be offline. Check your connection and try again."
                       : "The store did not answer (error " + status + "). Try again in a moment."
                 return
             }
-            apps = (reset ? [] : apps).concat(list)
+            // The Klevix apps lead the System category, and show up in any search.
+            const builtIn = reset && (cat.label === "System" || query) ? Store.systemApps(query) : []
+            apps = (reset ? builtIn : apps).concat(list)
             more = hasMore
         }
         if (source === "klevix") {

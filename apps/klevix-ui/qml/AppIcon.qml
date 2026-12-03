@@ -10,7 +10,7 @@ import org.klevix.ui
 Item {
     id: icon
 
-    property string source: ""   // https URL
+    property string source: ""   // https URL, or qrc: for icons built into the app
     property string iconName: "" // theme icon
     property string name: ""
     property int size: 56
@@ -39,7 +39,7 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: icon.source.startsWith("https://") ? icon.source : ""
+        source: icon.source.startsWith("https://") || icon.source.startsWith("qrc:/") ? icon.source : ""
         sourceSize: Qt.size(icon.size * 2, icon.size * 2)
         fillMode: Image.PreserveAspectFit
         asynchronous: true

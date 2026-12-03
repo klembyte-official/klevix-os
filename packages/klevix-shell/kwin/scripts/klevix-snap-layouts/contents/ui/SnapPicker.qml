@@ -64,17 +64,51 @@ Window {
         return Workspace.clientArea(Workspace.MaximizeArea, window.output, Workspace.currentDesktop);
     }
 
-    function openFor(window) {
+    // The maximise button the picker was opened from (hover), or null (Meta+Z).
+    property var anchorRect: null
+
+    function openFor(window, anchor) {
         if (!window) {
             finished();
             return;
         }
         target = window;
+        anchorRect = anchor || null;
         const area = workArea(window);
-        x = Math.round(area.x + (area.width - width) / 2);
-        y = Math.round(area.y + (area.height - height) / 2);
+        if (anchorRect) {
+            // Below the button, kept inside the work area.
+            const left = anchorRect.x + anchorRect.width / 2 - width / 2;
+            x = Math.round(Math.max(area.x + gap, Math.min(left, area.x + area.width - width - gap)));
+            y = Math.round(Math.max(area.y + gap, Math.min(anchorRect.y + anchorRect.height + 4, area.y + area.height - height - gap)));
+        } else {
+            x = Math.round(area.x + (area.width - width) / 2);
+            y = Math.round(area.y + (area.height - height) / 2);
+        }
         show();
         keys.forceActiveFocus();
+        if (anchorRect) {
+            leaveCheck.start();
+        }
+    }
+
+    // Opened by hovering: close once the pointer has left both the button
+    // (and the small gap below it) and the picker for a moment.
+    Timer {
+        id: leaveCheck
+        interval: 250
+        repeat: true
+        property int misses: 0
+        onTriggered: {
+            const pos = Workspace.cursorPos;
+            const a = picker.anchorRect;
+            const nearButton = a && pos.x >= a.x - 8 && pos.x < a.x + a.width + 8 && pos.y >= a.y && pos.y < picker.y + 4;
+            const overPicker = pos.x >= picker.x && pos.x < picker.x + picker.width && pos.y >= picker.y && pos.y < picker.y + picker.height;
+            misses = (nearButton || overPicker) ? 0 : misses + 1;
+            if (misses >= 3) {
+                stop();
+                picker.close();
+            }
+        }
     }
 
     function zoneGeometry(zone, area) {

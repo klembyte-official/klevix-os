@@ -12,7 +12,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import doctor, firewall, privacy, remote_desktop, snapshots, theme
+from . import doctor, firewall, migrate, privacy, remote_desktop, snapshots, theme
 from .common import (
     EXIT_CONFIRM,
     EXIT_FAILED,
@@ -379,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("profile", help="show or set the power profile")
     p.add_argument("name", nargs="?", choices=[*PROFILES, "auto"], help="gaming, efficient, quiet or auto")
     p.set_defaults(func=cmd_profile)
+    migrate.add_parser(sub)
     sub.add_parser("doctor", help="a short system report to paste into a bug report").set_defaults(
         func=cmd_doctor
     )

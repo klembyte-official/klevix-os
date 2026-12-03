@@ -1,9 +1,9 @@
 # Repository signing key
 
-`klevix-archive.asc` is the public half of the Klevix archive key. It signs the
-apt index and the ISO checksums. See `docs/signing-key.md` for how it is made
-and where the private half lives (never in this repository).
+`klevix-archive.asc` is the public half of the Klevix archive key
+(fingerprint `05BF 4AB8 CB7B 1434 C5C8  C617 0A6E 81BB 7729 DBB6`). It signs
+the apt index and the ISO. See `docs/signing-key.md` for how it was made; the
+private half is a GitHub Actions secret and never in this repository.
 
-Until the release key is committed, local builds generate a throwaway
-development key and put its public half here at build time; such builds are
-marked as development builds and are never published.
+The `klevix-archive-keyring` package always ships this key, also when a local
+build signs its own test repository with a development key.

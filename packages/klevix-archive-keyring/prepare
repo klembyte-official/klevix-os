@@ -1,6 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run by build/packages.sh in a copy of this directory: use the key that signs
-# this build (the committed release key, or the development key).
+# Run by build/packages.sh in a copy of this directory. Installed systems must
+# trust the release key, so the committed key always wins; a build without one
+# (a fork, or before the key existed) ships the key that signs this build.
 set -e
-cp "$KLEVIX_WORK/signing-key.asc" keys/klevix-archive.asc
+if [ ! -s keys/klevix-archive.asc ]; then
+    cp "$KLEVIX_WORK/signing-key.asc" keys/klevix-archive.asc
+fi

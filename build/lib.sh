@@ -26,8 +26,11 @@ KLEVIX_BUILD=$(date -u -d "@$SOURCE_DATE_EPOCH" +%y.%m)
 export KLEVIX_BUILD
 
 # Debian package versions cannot hold "-" in native packages; "~" sorts a
-# pre-release before the final release (1.0~alpha1 < 1.0).
-KLEVIX_DEB_VERSION="${KLEVIX_VERSION//-/\~}+${KLEVIX_BUILD}"
+# pre-release before the final release (1.0~alpha1 < 1.0). The commit count
+# makes every build of main newer than the last, so installed systems see it
+# as an update: 1.0~alpha1+26.12.57.
+KLEVIX_COMMITS=$(git -C "$KLEVIX_ROOT" rev-list --count HEAD 2>/dev/null || echo 0)
+KLEVIX_DEB_VERSION="${KLEVIX_VERSION//-/\~}+${KLEVIX_BUILD}.${KLEVIX_COMMITS}"
 export KLEVIX_DEB_VERSION
 
 # File name stem used for every release artefact.

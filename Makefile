@@ -8,8 +8,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-SHELL_SCRIPTS := $(shell git ls-files '*.sh' 'tools/git-hooks/*' 'packages/*/prepare' 'packages/*/files/usr/libexec/klevix/*' 'tests/budget/guest/klevix-budget-probe' 2>/dev/null)
-PYTHON_DIRS := tests
+SHELL_SCRIPTS := $(shell git ls-files '*.sh' 'tools/git-hooks/*' 'packages/*/prepare' 'packages/*/files/usr/libexec/klevix/*' 'tests/budget/guest/klevix-budget-probe' 'tests/install/guest/klevix-test-check' 'packages/*/files/usr/bin/*' 2>/dev/null)
+PYTHON_DIRS := tests installer cli
 
 .PHONY: help
 help: ## List targets
@@ -35,6 +35,10 @@ release-assets: ## Sign the ISO: out/iso/*.sha256 and *.sig (container)
 smoke: ## Boot the ISO in QEMU (BIOS and UEFI) and wait for the installer
 	python3 tests/qemu/smoke_iso.py --iso "$$(ls -1 out/iso/*.iso | head -n1)"
 
+.PHONY: install-test
+install-test: ## Install the ISO unattended in QEMU, then boot, update and roll back
+	python3 tests/install/autoinstall_vm.py --iso "$$(ls -1 out/iso/*.iso | head -n1)" --disk out/test/klevix-installed.qcow2
+
 .PHONY: budget
 budget: ## Boot an installed disk image and check the performance budget
 	python3 tests/budget/run_budget.py --disk out/test/klevix-installed.qcow2
@@ -52,8 +56,10 @@ format: ## Apply the formatters
 	ruff format $(PYTHON_DIRS)
 
 .PHONY: test
-test: ## Unit tests
+test: ## Unit tests (harness, installer, CLI)
 	python3 -m unittest discover -s tests -p 'test_*.py' -t .
+	cd installer && PYTHONPATH=src python3 -m unittest discover -s tests -t .
+	cd cli && PYTHONPATH=src python3 -m unittest discover -s tests -t .
 
 .PHONY: check-commits
 check-commits: ## Authorship check over the commit history

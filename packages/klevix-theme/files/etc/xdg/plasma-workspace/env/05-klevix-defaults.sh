@@ -6,3 +6,8 @@
 # never collide with files other packages ship in /etc/xdg.
 XDG_CONFIG_DIRS="/usr/share/klevix/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
 export XDG_CONFIG_DIRS
+
+# Klevix versions of a few application entries (KDE System Settings appears
+# as "Advanced Settings"), found before the distribution's own.
+XDG_DATA_DIRS="/usr/share/klevix/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_DATA_DIRS

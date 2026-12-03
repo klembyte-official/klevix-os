@@ -3,8 +3,8 @@
 [Desktop Entry]
 Type=Application
 Name=Settings
-GenericName=System settings
-Comment=Appearance, network, privacy, updates and more
+GenericName=Klevix Settings
+Comment=Wi-Fi, display, sound, remote desktop, privacy, updates and more
 Icon=org.klevix.settings
 Exec=klevix-settings %U
 Terminal=false

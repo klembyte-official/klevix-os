@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+# KDE System Settings, renamed for the Klevix menu: Klevix Settings is the
+# everyday one, this stays for expert options. Same command and actions as
+# KDE's own file (plasma/systemsettings app/systemsettings.desktop), found
+# first through XDG_DATA_DIRS (see 05-klevix-defaults.sh).
+[Desktop Entry]
+Exec=systemsettings
+Icon=preferences-system
+Type=Application
+SingleMainWindow=true
+X-DocPath=systemsettings/index.html
+StartupNotify=true
+X-KDE-Shortcuts=Tools
+OnlyShowIn=KDE;
+Actions=kcm-lookandfeel;kcm-users;kcm-screenlocker;kcm-powerdevilprofilesconfig;kcm-kscreen;
+Name=Advanced Settings
+GenericName=KDE System Settings, for experts
+Comment=Every KDE option. For everyday settings, use Settings.
+X-DBUS-StartupType=Unique
+X-DBUS-ServiceName=org.kde.systemsettings
+Categories=Qt;KDE;Settings;
+Keywords=systemsettings;kde;advanced;expert;
+
+[Desktop Action kcm-lookandfeel]
+Name=Global Theme
+Icon=preferences-desktop-theme-global
+Exec=systemsettings kcm_lookandfeel
+
+[Desktop Action kcm-users]
+Name=Users
+Icon=preferences-system-users
+Exec=systemsettings kcm_users
+
+[Desktop Action kcm-screenlocker]
+Name=Screen Locking
+Icon=preferences-desktop-user-password
+Exec=systemsettings kcm_screenlocker
+
+[Desktop Action kcm-powerdevilprofilesconfig]
+Name=Power Management
+Icon=preferences-system-power-management
+Exec=systemsettings kcm_powerdevilprofilesconfig
+
+[Desktop Action kcm-kscreen]
+Name=Display Configuration
+Icon=preferences-desktop-display-randr
+Exec=systemsettings kcm_kscreen

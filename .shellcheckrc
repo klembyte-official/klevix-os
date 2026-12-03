@@ -1,0 +1,2 @@
+# Follow sourced files named in "# shellcheck source=" directives.
+external-sources=true

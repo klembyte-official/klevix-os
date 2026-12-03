@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Strip tool-generated attribution from commit messages. Commits in this
+# repository are authored by their human author only.
+# Installed with: git config core.hooksPath tools/git-hooks
+
+msg_file="$1"
+tmp="${msg_file}.klevix-tmp"
+
+# Drop co-author trailers that name an AI tool or vendor, and any
+# "Generated with ..." line, then remove trailing blank lines.
+grep -v -i -E \
+    -e '^[[:space:]]*co-authored-by:.*(claude|anthropic|noreply@anthropic)' \
+    -e '^[[:space:]]*(🤖[[:space:]]*)?generated (with|by)[[:space:]]' \
+    "$msg_file" | awk '{ l[NR] = $0 } NF { last = NR } END { for (i = 1; i <= last; i++) print l[i] }' >"$tmp"
+
+mv "$tmp" "$msg_file"
+
+if grep -q -i -E 'claude|anthropic|co-authored-by|generated with' "$msg_file"; then
+    echo "commit-msg: the message mentions a forbidden attribution term." >&2
+    echo "commit-msg: remove it (see CONTRIBUTING.md, Authorship)." >&2
+    exit 1
+fi

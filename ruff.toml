@@ -1,0 +1,6 @@
+# Ruff: lint and format for all Python in this repository.
+line-length = 110
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

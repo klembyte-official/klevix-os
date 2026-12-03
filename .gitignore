@@ -1,0 +1,41 @@
+# Local tooling and prompt files: never tracked
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+*-prompt.md
+prompts/
+
+# Source archive of the logo library; its contents live in desktop/branding/
+klevix-logo-library.zip
+
+# Build output
+/out/
+/build/work/
+*.iso
+*.qcow2
+*.img
+*.deb
+*.changes
+*.buildinfo
+
+# Signing material must never be committed
+*.key
+*.gpg
+!packages/klevix-archive-keyring/keys/*.gpg
+secring.*
+private-keys-v1.d/
+gnupg-home/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

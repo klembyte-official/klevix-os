@@ -8,9 +8,14 @@
 # snapshot, run `klevix rollback <number>` from it.
 PREREQ=""
 prereqs() { echo "$PREREQ"; }
-case "$1" in prereqs) prereqs; exit 0 ;; esac
+case "$1" in prereqs)
+    prereqs
+    exit 0
+    ;;
+esac
 
 [ -x /usr/bin/btrfs ] || exit 0
+# shellcheck disable=SC2154 # rootmnt comes from initramfs-tools
 btrfs property get "${rootmnt}" ro 2>/dev/null | grep -q "ro=true" || exit 0
 
 base=/run/klevix-snapshot

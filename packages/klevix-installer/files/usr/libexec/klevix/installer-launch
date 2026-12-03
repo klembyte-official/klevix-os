@@ -19,14 +19,14 @@ fi
 export PYTHONPATH=/usr/lib/klevix-installer
 export PYTHONDONTWRITEBYTECODE=1
 export TERM="${TERM:-linux}"
-installer="python3 -m klevix_installer"
+installer() { python3 -m klevix_installer "$@"; }
 
-$installer --unattended-only
+installer --unattended-only
 [ $? -eq 10 ] || exit 0
 
 graphics=yes
 case " $(cat /proc/cmdline) " in
-*" nomodeset "* | *" klevix.text "*) graphics=no ;;
+    *" nomodeset "* | *" klevix.text "*) graphics=no ;;
 esac
 ls /dev/dri/card* >/dev/null 2>&1 || graphics=no
 
@@ -37,7 +37,7 @@ if [ "$graphics" = yes ]; then
     export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
     export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl
     # -d: no window decorations, -s: allow switching to a text console.
-    if cage -d -s -- $installer --gui 2>/var/log/klevix-installer-gui.log; then
+    if cage -d -s -- python3 -m klevix_installer --gui 2>/var/log/klevix-installer-gui.log; then
         exit 0
     fi
     echo "The graphical installer could not start; using the text installer." >&2
@@ -53,7 +53,7 @@ if [ "$TERM" = linux ]; then
     printf '\033[2J\033[H'
 fi
 
-$installer
+installer
 status=$?
 
 # The installer only exits after a failure or when asked to restart; offer a

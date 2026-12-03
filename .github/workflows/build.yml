@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Build the packages and the ISO, boot the ISO in QEMU, and (once the installer
+# exists) install it unattended and gate the build on the performance budget.
+name: build
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    name: Packages and ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      installer: ${{ steps.features.outputs.installer }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect available features
+        id: features
+        run: |
+          if [ -f installer/pyproject.toml ]; then echo installer=true; else echo installer=false; fi >> "$GITHUB_OUTPUT"
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Package cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/klevix-cache
+          key: debian-cache-${{ hashFiles('system/package-lists/*.list') }}-${{ github.run_id }}
+          restore-keys: debian-cache-
+
+      # live-build's cache lives in the klevix-work volume (it hard-links
+      # packages, so it must share a filesystem with the build tree).
+      - name: Restore package cache into the work volume
+        run: |
+          mkdir -p "$RUNNER_TEMP/klevix-cache"
+          docker volume create klevix-work
+          docker run --rm -v klevix-work:/work -v "$RUNNER_TEMP/klevix-cache:/src" debian:trixie-slim \
+            sh -c 'mkdir -p /work/cache && cp -a /src/. /work/cache/'
+
+      - name: Build packages and ISO
+        run: build/container.sh make iso
+
+      - name: Save package cache from the work volume
+        if: always()
+        run: |
+          docker run --rm -v klevix-work:/work -v "$RUNNER_TEMP/klevix-cache:/dst" debian:trixie-slim \
+            sh -c 'rm -rf /dst/* && cp -a /work/cache/. /dst/ && chmod -R a+rwX /dst'
+
+      - name: ISO size
+        run: |
+          ls -l out/iso
+          echo "ISO: $(du -h out/iso/*.iso | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: |
+            out/iso/*.iso
+            out/iso/*.sha256
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-build-log
+          path: out/iso/*.build.log
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debs
+          path: out/debs/*.deb
+          retention-days: 7
+
+  smoke:
+    name: Boot test (QEMU)
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf
+      - uses: actions/download-artifact@v4
+        with:
+          name: iso
+          path: out/iso
+      - name: Boot the ISO under BIOS, UEFI and UEFI with Secure Boot
+        run: python3 tests/qemu/smoke_iso.py --iso out/iso/*.iso
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs
+          path: out/test/
+          retention-days: 7
+
+  budget:
+    name: Install and performance budget
+    needs: iso
+    # The unattended install needs the installer (phase 2). Until it exists
+    # this job is skipped, and the summary says so.
+    if: needs.iso.outputs.installer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf
+      - uses: actions/download-artifact@v4
+        with:
+          name: iso
+          path: out/iso
+      - name: Unattended install
+        id: install
+        run: python3 tests/install/autoinstall_vm.py --iso out/iso/*.iso --disk out/test/klevix-installed.qcow2 --budget-probe
+      - name: Measure the budget (default profile)
+        run: python3 tests/budget/run_budget.py --disk out/test/klevix-installed.qcow2 --install-minutes "${{ steps.install.outputs.minutes }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: budget
+          path: out/test/budget.*
+          retention-days: 90
+
+  budget-pending:
+    name: Install and performance budget
+    needs: iso
+    if: needs.iso.outputs.installer != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Budget gate not active yet: the unattended install arrives with the installer (phase 2)." >> "$GITHUB_STEP_SUMMARY"

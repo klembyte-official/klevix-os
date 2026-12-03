@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+"""Boot an installed Klevix disk image and gate the build on the budget.
+
+The disk must come from an autoinstall run with the budget probe enabled (a
+test user with auto-login and klevix-budget-probe.service). Writes
+budget.json and budget.md to --out and appends the table to the GitHub job
+summary when running in Actions. Exit status 1 means the budget is broken.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "qemu"))
+
+from budget import MARKER, evaluate, load_limits, parse_probe_line, render_markdown  # noqa: E402
+from vm import VMConfig, VMError, wait_for  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--disk", required=True, type=Path)
+    parser.add_argument("--profile", default="default", choices=["default", "lite"])
+    parser.add_argument("--memory", type=int, default=4096, help="guest RAM in MiB")
+    parser.add_argument("--install-minutes", type=float, help="install duration to gate as well")
+    parser.add_argument("--timeout", type=float, default=600)
+    parser.add_argument("--limits", type=Path, default=HERE / "budget.json")
+    parser.add_argument("--out", type=Path, default=Path("out/test"))
+    args = parser.parse_args()
+
+    limits = load_limits(args.limits, args.profile)
+    cfg = VMConfig(firmware="uefi", memory_mb=args.memory, disks=[args.disk])
+    try:
+        _, _, serial = wait_for(cfg, MARKER, args.timeout, log_copy=args.out / "budget.serial.log")
+        result = parse_probe_line(serial)
+    except (VMError, ValueError) as exc:
+        print(f"budget run failed: {exc}", file=sys.stderr)
+        return 2
+
+    checks = evaluate(result, limits, args.install_minutes)
+    report = render_markdown(result, checks, args.profile)
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "profile": args.profile,
+        "checks": [{**c.__dict__, "ok": c.ok} for c in checks],
+        "probe": result,
+    }
+    (args.out / "budget.json").write_text(json.dumps(payload, indent=2) + "\n")
+    (args.out / "budget.md").write_text(report)
+    print(report)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(report)
+
+    return 0 if all(c.ok for c in checks) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

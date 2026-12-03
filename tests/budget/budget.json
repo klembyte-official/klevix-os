@@ -1,0 +1,16 @@
+{
+  "description": "Release gate. A build that exceeds any limit fails.",
+  "profiles": {
+    "default": {
+      "idle_ram_mb": 600,
+      "boot_to_desktop_s": 5.0,
+      "install_min": 10
+    },
+    "lite": {
+      "idle_ram_mb": 600,
+      "boot_to_desktop_s": 5.0,
+      "install_min": 10
+    }
+  },
+  "settle_s": 30
+}

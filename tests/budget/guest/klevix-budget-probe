@@ -1,0 +1,65 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Guest side of the budget harness. Installed only on CI test machines (by the
+# autoinstall file of the budget run), never in a release image.
+#
+# Waits for the desktop (plasmashell of the auto-login user), lets the system
+# settle, then prints one line to the serial console:
+#   KLEVIX-BUDGET-RESULT {json}
+# and powers off.
+
+set -u
+
+settle=${KLEVIX_BUDGET_SETTLE:-30}
+timeout=${KLEVIX_BUDGET_TIMEOUT:-300}
+serial=/dev/ttyS0
+hz=$(getconf CLK_TCK)
+
+desktop_pid() { pgrep -o -x plasmashell; }
+
+waited=0
+until pid=$(desktop_pid); do
+    sleep 0.2
+    waited=$((waited + 1))
+    if [ "$waited" -gt $((timeout * 5)) ]; then
+        echo 'KLEVIX-BUDGET-RESULT {"error": "desktop did not start"}' >"$serial"
+        exit 1
+    fi
+done
+
+# Seconds from kernel start to the desktop process start (field 22 of stat).
+start_ticks=$(awk '{ print $22 }' "/proc/$pid/stat")
+desktop_s=$(awk -v t="$start_ticks" -v hz="$hz" 'BEGIN { printf "%.2f", t / hz }')
+
+systemctl is-system-running --wait >/dev/null 2>&1 || true
+sleep "$settle"
+
+mem() { awk -v k="$1:" '$1 == k { print $2 }' /proc/meminfo; }
+total_kb=$(mem MemTotal)
+avail_kb=$(mem MemAvailable)
+
+# "Startup finished in 2.1s (firmware) + 1.0s (loader) + 1.2s (kernel) + ..."
+analyze=$(systemd-analyze time 2>/dev/null | head -n1)
+
+# Running services and their memory, largest first.
+services=$(systemctl list-units --type=service --state=running --no-legend --plain |
+    awk '{ print $1 }' | while read -r unit; do
+    cur=$(systemctl show -p MemoryCurrent --value "$unit")
+    [[ "$cur" =~ ^[0-9]+$ ]] || cur=0
+    printf '%s %s\n' "$cur" "$unit"
+done | sort -rn | head -n 40 |
+    awk 'BEGIN { ORS=""; print "[" } { if (NR > 1) print ","; printf "{\"unit\":\"%s\",\"bytes\":%s}", $2, $1 } END { print "]" }')
+
+# Processes by resident set size, largest first.
+procs=$(ps -eo rss=,comm= --sort=-rss | head -n 25 |
+    awk 'BEGIN { ORS=""; print "[" } { if (NR > 1) print ","; gsub(/"/, "", $2); printf "{\"comm\":\"%s\",\"rss_kb\":%s}", $2, $1 } END { print "]" }')
+
+lite=false
+[ -e /etc/klevix/lite ] && lite=true
+
+printf 'KLEVIX-BUDGET-RESULT {"mem_total_kb":%s,"mem_available_kb":%s,"desktop_start_s":%s,"systemd_analyze":"%s","lite":%s,"kernel":"%s","services":%s,"processes":%s}\n' \
+    "$total_kb" "$avail_kb" "$desktop_s" "${analyze//\"/}" "$lite" "$(uname -r)" "$services" "$procs" >"$serial"
+
+systemctl poweroff

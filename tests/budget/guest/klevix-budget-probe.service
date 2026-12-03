@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test machines only: measures the performance budget once the desktop is up.
+[Unit]
+Description=Klevix performance budget probe (test machines only)
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/klevix-budget-probe
+StandardOutput=journal
+
+[Install]
+WantedBy=graphical.target

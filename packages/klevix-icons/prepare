@@ -15,6 +15,11 @@ fi
 echo "$sha256  $tarball" | sha256sum -c --quiet
 mkdir -p upstream build/icons
 tar -xzf "$tarball" -C upstream --strip-components=1
-(cd upstream && bash ./install.sh -d "$(pwd)/../build/icons" -n Klevix -t default >/dev/null)
+# The install script refreshes an icon cache at the end; the package builds
+# that cache on the installed system instead (postinst).
+mkdir -p stub
+printf '#!/bin/sh\nexit 0\n' >stub/gtk-update-icon-cache
+chmod +x stub/gtk-update-icon-cache
+(cd upstream && PATH="$(pwd)/../stub:$PATH" bash ./install.sh -d "$(pwd)/../build/icons" -n Klevix -t default >/dev/null)
 find build/icons -name icon-theme.cache -delete
 ls build/icons

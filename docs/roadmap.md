@@ -2,13 +2,11 @@
 
 | Phase | Adds | State |
 | --- | --- | --- |
-| 1 | Repository, build container, packages, signed apt repository, ISO build, release scripts, CI, QEMU boot test, budget harness | in progress |
-| 2 | Text installer (Python + Textual), autoinstall, unattended install in CI | |
-| 3 | Service trimming, zram, oomd, power profiles, hardening, firewall, SSH, Plymouth, GRUB theme, lite mode, zsh, `klevix` CLI | |
-| 4 | Plasma global theme, taskbar, KWin, shortcuts, SDDM and lock screen, wallpaper, notifications | |
-| 5 | Own start menu and quick settings (Qt 6 / QML + C++) | |
-| 6 | Alpha release | |
+| 1 | Repository, build container, packages, signed apt repository, ISO build, release scripts, CI, QEMU boot test, budget harness | done |
+| 2 | Installer (graphical, with a text fallback), autoinstall, unattended install test in CI | done |
+| 3 | Snapshots in the boot menu, boot splash with passphrase prompt, tuning, hardening, firewall, SSH, lite mode, zsh, `klevix` CLI | done |
+| 4 | Plasma desktop in the Klevix look: colours, icons, taskbar, shortcuts, login and lock screen, wallpaper, notifications, remote desktop | done |
+| 5 | Own start menu, Task View and quick settings | done |
+| 6 | Alpha release | in progress |
 
-After the alpha: Klevix Center, Settings, File Explorer, Welcome app,
-dual-boot and the advanced partitioner (`docs/next-phases.md`, written in
-phase 6).
+After the alpha: `docs/next-phases.md`.

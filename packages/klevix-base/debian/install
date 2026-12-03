@@ -26,5 +26,3 @@ files/usr/lib/systemd/user/klevix-updates-notify.service usr/lib/systemd/user/
 files/usr/libexec/klevix/notify-updates usr/libexec/klevix/
 files/usr/share/polkit-1/actions/com.klembyte.klevix.policy usr/share/polkit-1/actions/
 files/usr/share/polkit-1/rules.d/60-klevix-flatpak.rules usr/share/polkit-1/rules.d/
-files/usr/libexec/klevix/krdpserver usr/libexec/klevix/
-files/usr/lib/systemd/user/app-org.kde.krdpserver.service.d/10-klevix.conf usr/lib/systemd/user/app-org.kde.krdpserver.service.d/

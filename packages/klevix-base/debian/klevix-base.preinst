@@ -11,6 +11,8 @@ if [ "$1" = install ] || [ "$1" = upgrade ]; then
     divert /usr/lib/os-release
     divert /etc/issue
     divert /etc/issue.net
+    # Debian prints the kernel version and its own notice after login.
+    divert /etc/update-motd.d/10-uname
 fi
 
 #DEBHELPER#

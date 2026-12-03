@@ -38,9 +38,11 @@ class Runner:
         input: str | None = None,
         check: bool = True,
         env: dict[str, str] | None = None,
+        quiet: bool = False,
     ) -> str:
         self.commands.append(cmd)
-        self.log("$ " + shlex.join(cmd))
+        if not quiet:
+            self.log("$ " + shlex.join(cmd))
         if self.dry_run:
             return ""
         proc = subprocess.run(
@@ -51,7 +53,7 @@ class Runner:
             stderr=subprocess.STDOUT,
             env={**self.env, **(env or {})},
         )
-        if proc.stdout:
+        if proc.stdout and not quiet:
             for line in proc.stdout.rstrip().splitlines()[-200:]:
                 self.log("  " + line)
         if check and proc.returncode != 0:

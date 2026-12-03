@@ -12,6 +12,7 @@ if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
     undivert /usr/lib/os-release
     undivert /etc/issue
     undivert /etc/issue.net
+    undivert /etc/update-motd.d/10-uname
 fi
 
 #DEBHELPER#

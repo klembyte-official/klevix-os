@@ -94,6 +94,26 @@ Button:disabled { color: $muted; background: $surface; }
 ListView, OptionList { background: $surface; border: none; height: auto; max-height: 10; width: 72; }
 OptionList:focus { border: none; }
 
+/* Always show where the keyboard is: the highlighted option, also when the
+   list is not focused, and the example text dimmer than real values. */
+OptionList > .option-list--option-highlighted { background: $line; color: $foreground; }
+OptionList:focus > .option-list--option-highlighted { background: $primary; color: $background; text-style: bold; }
+RadioSet > RadioButton.-selected { background: transparent; }
+RadioSet:focus > RadioButton.-selected { background: $line; }
+RadioSet:focus > RadioButton.-selected > .toggle--label { text-style: bold; }
+Checkbox:focus { background: $line; }
+Input > .input--placeholder { color: $line; }
+Button.-error { background: $error; color: $background; text-style: bold; }
+Button.-error:focus { background: $error; color: $foreground; text-style: bold reverse; }
+
+.keys {
+    dock: bottom;
+    height: 1;
+    padding: 0 4;
+    color: $muted;
+    background: $background;
+}
+
 ProgressBar { width: 72; margin: 1 0; }
 Bar > .bar--bar { color: $primary; background: $surface; }
 Bar > .bar--complete { color: $success; }
@@ -121,7 +141,16 @@ class InstallerApp(App):
         dry_run: bool = False,
         preset: InstallConfig | None = None,
         machine: Machine | None = None,
+        console: bool | None = None,
     ):
+        console = theme.on_linux_console() if console is None else console
+        if console:
+            theme.use_console_glyphs()
+            # The console font has the light box-drawing lines but not the
+            # half blocks of Textual's "tall" borders.
+            type(self).CSS = CSS.replace("tall", "solid")
+        else:
+            type(self).CSS = CSS
         super().__init__()
         self.install_log = log
         self.dry_run = dry_run
@@ -131,7 +160,7 @@ class InstallerApp(App):
         self.installing = False
         self.register_theme(theme.KLEVIX)
         self.register_theme(theme.KLEVIX_VT)
-        self.theme = "klevix-vt" if theme.on_linux_console() else "klevix"
+        self.theme = "klevix-vt" if console else "klevix"
 
     def on_mount(self) -> None:
         from .screens import STEPS, LanguageScreen

@@ -94,3 +94,11 @@ def on_linux_console() -> bool:
 def console_palette() -> str:
     """Escape sequences that make the Linux console show the Klevix colours."""
     return "".join(f"\033]P{slot:x}{klevix[1:]}" for slot, (_, klevix) in VGA_TO_KLEVIX.items())
+
+
+def use_console_glyphs() -> None:
+    """Draw check boxes and radio buttons with characters every console font has."""
+    from textual.widgets import Checkbox, RadioButton
+
+    Checkbox.BUTTON_LEFT, Checkbox.BUTTON_INNER, Checkbox.BUTTON_RIGHT = "[", "x", "]"
+    RadioButton.BUTTON_LEFT, RadioButton.BUTTON_INNER, RadioButton.BUTTON_RIGHT = "(", "*", ")"

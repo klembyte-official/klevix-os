@@ -468,8 +468,29 @@ class Installer:
         self.cleanup()
 
     def cleanup(self) -> None:
-        """Unmount everything under the target and close the LUKS volume (idempotent)."""
-        self.r.run(["swapoff", "-a"], check=False)
-        self.r.run(["umount", "--recursive", "--lazy", self.target], check=False)
-        self.r.run(["umount", "--lazy", "/run/klevix/btrfs-top"], check=False)
-        self.r.run(["cryptsetup", "close", self.plan.luks_name], check=False)
+        """Unmount everything under the target and close the LUKS volume (idempotent).
+
+        Unmounting takes a moment to release the devices (udev, the kernel's
+        writeback), so each step is retried quietly before falling back.
+        """
+        self.r.run(["swapoff", "-a"], check=False, quiet=True)
+        self.r.run(["udevadm", "settle"], check=False, quiet=True)
+        for path in (self.target, "/run/klevix/btrfs-top"):
+            if not self.retry(["umount", "--recursive", path], ignore=("not mounted", "no mount point")):
+                self.r.run(["umount", "--recursive", "--lazy", path], check=False, quiet=True)
+        mapped = Path(f"/dev/mapper/{self.plan.luks_name}").exists() or self.r.dry_run
+        if mapped and not self.retry(["cryptsetup", "close", self.plan.luks_name]):
+            self.r.log(f"{self.plan.luks_name} is still in use; it is closed when the computer restarts.")
+
+    def retry(self, cmd: list[str], attempts: int = 10, ignore: tuple[str, ...] = ()) -> bool:
+        """Run cmd until it succeeds; True on success (or when the output says there is nothing to do)."""
+        for attempt in range(attempts):
+            try:
+                self.r.run(cmd, quiet=True)
+                return True
+            except CommandError as exc:
+                if any(text in exc.output for text in ignore):
+                    return True
+                if attempt + 1 < attempts:
+                    time.sleep(0.5)
+        return False

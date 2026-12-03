@@ -13,7 +13,8 @@ import re
 import shutil
 from pathlib import Path
 
-from .common import capture, os_release, version_string
+from . import snapshots
+from .common import Failure, capture, os_release, version_string
 
 
 def gpus() -> list[str]:
@@ -60,7 +61,10 @@ def collect() -> dict:
         if line.startswith("model name"):
             cpu = line.split(":", 1)[1].strip()
             break
-    snaps = capture(["snapper", "-c", "root", "list"]).count("\n") - 2
+    try:
+        snaps = len(snapshots.list_snapshots()) if snapshots.available() else 0
+    except Failure:
+        snaps = 0
     return {
         "version": version_string(os_release()),
         "kernel": platform.release(),
@@ -72,7 +76,7 @@ def collect() -> dict:
         "firmware": "UEFI" if os.path.isdir("/sys/firmware/efi") else "BIOS",
         "session": os.environ.get("XDG_SESSION_TYPE", "none"),
         "lite_mode": os.path.exists("/etc/klevix/lite"),
-        "snapshots": max(snaps, 0),
+        "snapshots": snaps,
         "failed_units": failed_units(),
     }
 

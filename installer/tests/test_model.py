@@ -67,6 +67,19 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "same network"):
             validate_network(self.static(gateway="10.0.0.1"))
 
+    def test_network_broadcast_and_gateway_are_refused(self):
+        with self.assertRaisesRegex(ConfigError, "network address"):
+            validate_network(self.static(address="216.144.243.56/29", gateway="216.144.243.57"))
+        with self.assertRaisesRegex(ConfigError, "broadcast"):
+            validate_network(self.static(address="216.144.243.63/29", gateway="216.144.243.57"))
+        with self.assertRaisesRegex(ConfigError, "same as the gateway"):
+            validate_network(self.static(address="216.144.243.57/29", gateway="216.144.243.57"))
+        validate_network(self.static(address="216.144.243.59/29", gateway="216.144.243.57"))
+
+    def test_messages_name_the_field(self):
+        with self.assertRaisesRegex(ConfigError, "^User name: "):
+            validate_account(Account(username="", password="secret123"))
+
     def test_bad_dns(self):
         with self.assertRaises(ConfigError):
             validate_network(self.static(dns=["dns.example"]))
@@ -85,7 +98,7 @@ class AutoinstallTests(unittest.TestCase):
     def test_unattended_file_is_validated(self):
         data = yaml.safe_load(MINIMAL)
         data["disk"]["encryption"]["passphrase"] = "short"
-        with self.assertRaisesRegex(ConfigError, "passphrase"):
+        with self.assertRaisesRegex(ConfigError, "Passphrase"):
             parse(yaml.safe_dump(data), "test")
 
     def test_interactive_file_may_be_incomplete(self):
@@ -131,6 +144,30 @@ class ConfigTests(unittest.TestCase):
         cfg = InstallConfig()
         self.assertEqual(cfg.locale, "en_US.UTF-8")
         self.assertEqual(cfg.options.browser, "firefox")
+
+
+class CatalogTests(unittest.TestCase):
+    def test_timezones_include_aliases(self):
+        import tempfile
+        from pathlib import Path
+
+        from klevix_installer.catalog import timezones
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (
+                "Europe/Brussels",
+                "Europe/Amsterdam",
+                "America/Argentina/Cordoba",
+                "posix/Europe/Paris",
+            ):
+                path = Path(tmp, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"TZif")
+            zones = timezones(Path(tmp))
+        self.assertIn("Europe/Amsterdam", zones)
+        self.assertIn("America/Argentina/Cordoba", zones)
+        self.assertNotIn("posix/Europe/Paris", zones)
+        self.assertIn("Etc/UTC", zones)
 
 
 if __name__ == "__main__":

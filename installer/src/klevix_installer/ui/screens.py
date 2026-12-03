@@ -53,6 +53,7 @@ class StepScreen(Screen):
     title_text = ""
     intro_text = ""
     continue_label = "Continue"
+    keys_text = "Tab next field   Shift+Tab previous   Enter confirm   Esc back"
 
     def compose(self) -> ComposeResult:
         steps = self.app.steps
@@ -66,6 +67,7 @@ class StepScreen(Screen):
                 yield Static(self.intro_text, classes="intro")
             yield from self.body()
             yield Static("", classes="error", id="error")
+        yield Static(self.keys_text, classes="keys")
         with Horizontal(classes="buttons"):
             yield Button(self.continue_label, variant="primary", id="continue")
             if len(self.app.screen_stack) > 1:
@@ -115,6 +117,7 @@ class StepScreen(Screen):
 
 
 class LanguageScreen(StepScreen):
+    keys_text = "Tab next field   Enter open a list   Type to search a list   Esc back"
     title_text = "Language and keyboard"
     intro_text = "Choose the language of your Klevix system and the layout of your keyboard."
 
@@ -186,6 +189,7 @@ class LanguageScreen(StepScreen):
 
 
 class NetworkScreen(StepScreen):
+    keys_text = "Tab next field   Up/Down choose   Space select   Enter confirm   Esc back"
     title_text = "Network"
     intro_text = (
         "Klevix installs without a network too. With one, the installer can add your browser, "
@@ -207,11 +211,11 @@ class NetworkScreen(StepScreen):
             yield Select([(i, i) for i in interfaces], value=s.interface or interfaces[0], allow_blank=False,
                          id="iface")  # fmt: skip
             yield Label("Address with prefix", classes="field-label")
-            yield Input(value=s.address, placeholder="192.168.1.50/24", id="address")
+            yield Input(value=s.address, placeholder="for example 192.168.1.50/24", id="address")
             yield Label("Gateway", classes="field-label")
-            yield Input(value=s.gateway, placeholder="192.168.1.1", id="gateway")
+            yield Input(value=s.gateway, placeholder="for example 192.168.1.1", id="gateway")
             yield Label("DNS servers, separated by spaces", classes="field-label")
-            yield Input(value=" ".join(s.dns), placeholder="1.1.1.1 9.9.9.9", id="dns")
+            yield Input(value=" ".join(s.dns), placeholder="for example 1.1.1.1 9.9.9.9", id="dns")
         if self.app.machine.wifi_interfaces:
             yield Label("Wifi (optional)", classes="section")
             yield Select([], prompt="Searching for networks...", id="ssid")
@@ -301,6 +305,7 @@ class NetworkScreen(StepScreen):
 
 
 class DiskScreen(StepScreen):
+    keys_text = "Tab next field   Up/Down choose   Space select   Enter confirm   Esc back"
     title_text = "Disk"
     intro_text = "Klevix uses a whole disk. Everything on the disk you choose is erased."
 
@@ -320,8 +325,8 @@ class DiskScreen(StepScreen):
             yield Static("[$error]No disk can hold Klevix. It needs at least 25 GB.[/]")
         yield OptionList(*options, id="disks")
         with Horizontal(classes="row"):
-            yield Button("Install next to Windows (coming in the beta)", disabled=True, id="dualboot")
-            yield Button("Advanced (coming in the beta)", disabled=True, id="advanced")
+            yield Button("Install next to Windows (beta)", disabled=True, id="dualboot")
+            yield Button("Advanced (beta)", disabled=True, id="advanced")
         yield Label("Encryption", classes="section")
         enc = self.cfg.disk.encryption
         yield Checkbox("Encrypt the disk (recommended)", value=enc.enabled, id="encrypt")
@@ -422,11 +427,11 @@ class AccountScreen(StepScreen):
     def body(self) -> ComposeResult:
         acc = self.cfg.account
         yield Label("Your name", classes="field-label")
-        yield Input(value=acc.full_name, placeholder="Luciano Klemann", id="fullname")
+        yield Input(value=acc.full_name, placeholder="for example Alex Jansen", id="fullname")
         yield Label("User name", classes="field-label")
-        yield Input(value=acc.username, placeholder="luciano", id="username")
+        yield Input(value=acc.username, placeholder="for example alex", id="username")
         yield Label("Password", classes="field-label")
-        yield Input(password=True, id="pw1")
+        yield Input(password=True, placeholder="At least 6 characters", id="pw1")
         yield Input(password=True, placeholder="Repeat the password", id="pw2")
         yield Label("Computer name", classes="field-label")
         yield Input(value=acc.hostname, id="hostname")
@@ -435,8 +440,8 @@ class AccountScreen(StepScreen):
                      classes="hint")  # fmt: skip
         ssh = self.cfg.ssh
         yield Input(value=ssh.authorized_keys[0] if ssh.authorized_keys else "",
-                    placeholder="Paste a public key (ssh-ed25519 AAAA...)", id="sshkey")  # fmt: skip
-        yield Input(value=" ".join(ssh.github_users), placeholder="Or import keys from a GitHub user name",
+                    placeholder="Optional: paste a public key (ssh-ed25519 AAAA...)", id="sshkey")  # fmt: skip
+        yield Input(value=" ".join(ssh.github_users), placeholder="Optional: import keys from a GitHub user name",
                     id="github")  # fmt: skip
         self._username_touched = bool(acc.username)
 
@@ -478,6 +483,7 @@ class AccountScreen(StepScreen):
 
 
 class OptionsScreen(StepScreen):
+    keys_text = "Tab next field   Up/Down choose   Space select   Enter confirm   Esc back"
     title_text = "Options"
 
     def body(self) -> ComposeResult:

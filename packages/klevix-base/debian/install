@@ -7,4 +7,5 @@ files/etc/ssh/sshd_config.d/10-klevix.conf etc/ssh/sshd_config.d/
 files/etc/default/grub.d/10-klevix.cfg etc/default/grub.d/
 files/etc/skel/.zshrc etc/skel/
 files/usr/share/klevix/version usr/share/klevix/
+files/usr/share/klevix/motd usr/share/klevix/
 files/usr/share/klevix/zsh/klevix.zsh usr/share/klevix/zsh/

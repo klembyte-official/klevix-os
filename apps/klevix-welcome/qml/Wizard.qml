@@ -231,6 +231,36 @@ QtObject {
         }
     }
 
+    // ---- Move from Windows -----------------------------------------------
+
+    // Windows drives on this computer (a quick look as the user: no password).
+    // The step shows only when there is one, or when it is opened directly.
+    property var windowsDrives: []
+    property bool migrateOpened: false
+    property bool migrateStarted: false
+    readonly property bool showMigrate: migrateOpened || windowsDrives.length > 0
+
+    property Process windowsScan: Process {
+        onJsonEvent: data => {
+            if (data.event === "drive" && data.device)
+                wiz.windowsDrives = wiz.windowsDrives.concat([{
+                    device: data.device, label: data.label || "", size: Number(data.size) || 0,
+                    locked: data.state === "locked"
+                }])
+        }
+    }
+
+    // The copy itself lives in Settings, so it carries on after Welcome closes.
+    function openMigrate() {
+        if (hasCli && Desktop.hasProgram("klevix-settings")
+                && Desktop.startDetached("klevix-settings", ["--page", "migrate"])) {
+            migrateStarted = true
+            return true
+        }
+        Notifier.show("Move from Windows is part of Klevix Settings, which isn't installed here.", "warning")
+        return false
+    }
+
     // ---- Privacy ---------------------------------------------------------
 
     // What the user wants (off unless they turn it on here) ...
@@ -288,6 +318,9 @@ QtObject {
     }
 
     Component.onCompleted: {
-        if (hasCli) privacyRead.start("klevix", ["--json", "privacy"])
+        if (hasCli) {
+            privacyRead.start("klevix", ["--json", "privacy"])
+            windowsScan.start("klevix", ["--json", "migrate", "scan", "--drives-only"])
+        }
     }
 }

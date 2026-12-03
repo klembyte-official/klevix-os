@@ -18,8 +18,10 @@ Page {
     property string loadError: ""
     signal back()
 
-    readonly property string state: CenterState.busy[app.id] || ""
-    readonly property bool installed: CenterState.isInstalled(app.id)
+    // A Klevix app itself: installed with Klevix, never removable.
+    readonly property bool builtIn: !!app.builtIn
+    readonly property string state: builtIn ? "" : CenterState.busy[app.id] || ""
+    readonly property bool installed: builtIn || CenterState.isInstalled(app.id)
     readonly property var screenshots: {
         if (!info) return []
         if (app.source === "klevix") return (info.screenshots || []).filter(s => typeof s === "string" && s.startsWith("https://")).slice(0, 4)
@@ -32,16 +34,19 @@ Page {
         }
         return shots
     }
-    readonly property var permissions: app.source === "klevix"
+    readonly property var permissions: builtIn ? ["Part of the system: runs without a sandbox, like the desktop itself"]
+        : app.source === "klevix"
         ? (info && info.permissions ? info.permissions : (app.permissions || [])).map(Store.permissionLabel)
         : Store.flathubPermissions(summary && summary.metadata ? summary.metadata.permissions : null)
-    readonly property string description: !info ? "" : app.source === "klevix"
+    readonly property string description: builtIn ? (app.description || "") : !info ? "" : app.source === "klevix"
         ? Store.safeMarkdown(info.description_md || "") : Store.plainFromHtml(info.description || "")
 
     title: ""
 
     Component.onCompleted: {
-        if (app.source === "klevix") {
+        if (builtIn) {
+            info = ({})
+        } else if (app.source === "klevix") {
             Api.get("/center/apps/" + encodeURIComponent(app.slug), (ok, status, data) => {
                 if (!details) return // the page was closed meanwhile
                 if (ok) details.info = data
@@ -122,8 +127,8 @@ Page {
                         tone: "good"
                     }
                     Badge {
-                        text: details.app.source === "klevix" ? "Klevix store" : "Flathub"
-                        tone: details.app.source === "klevix" ? "accent" : "info"
+                        text: details.builtIn ? "Part of Klevix" : details.app.source === "klevix" ? "Klevix store" : "Flathub"
+                        tone: details.builtIn || details.app.source === "klevix" ? "accent" : "info"
                     }
                 }
                 Text {
@@ -147,13 +152,18 @@ Page {
                         onClicked: CenterState.install(details.app)
                     }
                     KButton {
-                        visible: details.installed && details.state.length === 0
+                        visible: details.installed && details.state.length === 0 && (!details.builtIn || !!details.app.launch)
                         text: "Open"
                         kind: "primary"
-                        onClicked: Desktop.launch(details.app.id)
+                        onClicked: Desktop.launch(details.builtIn ? details.app.launch : details.app.id)
+                    }
+                    Badge {
+                        visible: details.builtIn
+                        text: "Installed"
+                        tone: "good"
                     }
                     KButton {
-                        visible: details.installed && details.state.length === 0
+                        visible: details.installed && details.state.length === 0 && !details.builtIn
                         text: "Remove"
                         kind: "danger"
                         onClicked: CenterState.remove(details.app)
@@ -185,6 +195,14 @@ Page {
         visible: details.loadError.length > 0
         tone: "warning"
         text: details.loadError
+    }
+
+    Banner {
+        Layout.fillWidth: true
+        visible: details.builtIn
+        tone: "info"
+        title: "Part of Klevix"
+        text: "This app comes with Klevix and can't be uninstalled. It updates together with Klevix, under Updates."
     }
 
     Banner {
@@ -329,7 +347,12 @@ Page {
                         model: {
                             const rows = []
                             const i = details.info || {}
-                            if (details.app.source === "klevix") {
+                            if (details.builtIn) {
+                                if (Desktop.version) rows.push(["Version", "Klevix " + Desktop.version])
+                                rows.push(["Licence", "GPL-3.0-or-later"])
+                                rows.push(["Website", "https://klevix.klembyte.com"])
+                                rows.push(["Package", details.app.package])
+                            } else if (details.app.source === "klevix") {
                                 if (details.app.version) rows.push(["Version", details.app.version])
                                 if (details.app.rating && details.app.rating.count > 0)
                                     rows.push(["Rating", details.app.rating.average + " / 5 (" + details.app.rating.count + ")"])

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+[Desktop Entry]
+Type=Application
+Name=Klevix Explorer
+GenericName=File manager
+Comment=Browse, open and organise your files
+Exec=klevix-explorer %U
+Icon=org.klevix.explorer
+Categories=Qt;KDE;System;FileTools;FileManager;
+Keywords=files;folders;file manager;explorer;browse;documents;trash;drives;usb;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=org.klevix.explorer
+Actions=new-window;documents;downloads;trash;
+
+[Desktop Action new-window]
+Name=New window
+Exec=klevix-explorer
+
+[Desktop Action documents]
+Name=Documents
+Exec=klevix-explorer --page documents
+
+[Desktop Action downloads]
+Name=Downloads
+Exec=klevix-explorer --page downloads
+
+[Desktop Action trash]
+Name=Trash
+Exec=klevix-explorer --page trash

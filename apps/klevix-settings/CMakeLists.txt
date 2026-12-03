@@ -4,12 +4,13 @@
 # Klevix Settings: the everyday settings, with links into KDE System
 # Settings for the details. System changes go through the klevix CLI.
 
-set_source_files_properties(qml/Router.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Router.qml qml/MigrateState.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 klevix_flat_qml(SETTINGS_QML
     qml/Main.qml
     qml/Router.qml
     qml/Cli.qml
+    qml/MigrateState.qml
     qml/RowGroup.qml
     qml/KcmRow.qml
     qml/PageIntro.qml
@@ -25,6 +26,7 @@ klevix_flat_qml(SETTINGS_QML
     qml/pages/RemoteDesktopPage.qml
     qml/pages/PowerPage.qml
     qml/pages/AppsPage.qml
+    qml/pages/MigratePage.qml
     qml/pages/AccountsPage.qml
     qml/pages/PrivacyPage.qml
     qml/pages/UpdatesPage.qml

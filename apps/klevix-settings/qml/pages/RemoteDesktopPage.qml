@@ -192,7 +192,7 @@ Page {
         }
         SettingRow {
             title: "Headless mode"
-            description: "For computers without a screen, such as virtual machines: your desktop starts at boot and locks itself."
+            description: "For computers without a screen: your desktop starts at boot and locks itself. Your keyring then stays locked until you unlock it once, so remote sign-in may ask for it on the computer's own screen first."
             iconName: "computer-symbolic"
             last: !page.dirty
             KSwitch {
@@ -355,13 +355,139 @@ Page {
 
     SectionLabel { text: "Sign-in" }
 
-    RowGroup {
-        KcmRow {
-            module: "kcm_krdpserver"
-            title: "Remote sign-in account"
-            description: "Needed once: the user name and password that may sign in remotely. Use a strong password."
-            iconName: "system-switch-user-symbolic"
-            last: true
+    // The password KRdp checks for this user, kept in the keyring. Checked
+    // only once remote desktop is on, so the keyring isn't opened otherwise.
+    property int passwordState: 0 // 0 unknown, 1 set, 2 not set
+    property bool savingPassword: false
+
+    onActiveChanged: if (active && passwordState === 0) RemoteLogin.check(Desktop.userName)
+
+    Connections {
+        target: RemoteLogin
+        function onChecked(user, exists) {
+            if (user === Desktop.userName) page.passwordState = exists ? 1 : 2
+        }
+        function onStored(user, ok, error) {
+            if (user !== Desktop.userName) return
+            page.savingPassword = false
+            if (!ok) {
+                passwordError.text = error
+                return
+            }
+            page.passwordState = 1
+            passwordField.clear()
+            confirmField.clear()
+            Notifier.show("Remote sign-in password saved.", "good")
+            // KRdp reads the password when it starts.
+            if (page.active) restart.start("systemctl", ["--user", "try-restart", "app-org.kde.krdpserver.service"])
+        }
+    }
+
+    Process { id: restart }
+
+    function savePassword() {
+        passwordError.text = ""
+        if (passwordField.text.length < 8) {
+            passwordError.text = "Use a password of at least 8 characters."
+            return
+        }
+        if (passwordField.text !== confirmField.text) {
+            passwordError.text = "The two passwords don't match."
+            return
+        }
+        savingPassword = true
+        RemoteLogin.store(Desktop.userName, passwordField.text)
+    }
+
+    Card {
+        Layout.fillWidth: true
+        implicitWidth: 320
+        implicitHeight: signInColumn.implicitHeight + padding * 2
+        padding: 16
+
+        ColumnLayout {
+            id: signInColumn
+            width: parent.width
+            spacing: 12
+
+            RowLayout {
+                spacing: 14
+                Layout.fillWidth: true
+                KIcon {
+                    name: "system-switch-user-symbolic"
+                    size: 20
+                    color: Theme.textMuted
+                }
+                ColumnLayout {
+                    spacing: 2
+                    Layout.fillWidth: true
+                    Text {
+                        text: "Sign in as “" + Desktop.userName + "”"
+                        color: Theme.text
+                        font.pixelSize: Theme.textBody
+                        font.weight: Font.DemiBold
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        text: "Remote desktop uses its own password, so your normal one never travels over the network. Pick a strong one."
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.textBody - 1
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+                Badge {
+                    visible: page.passwordState !== 0
+                    text: page.passwordState === 1 ? "Password set" : "No password yet"
+                    tone: page.passwordState === 1 ? "good" : "warning"
+                }
+            }
+
+            RowLayout {
+                spacing: 10
+                Layout.fillWidth: true
+                KTextField {
+                    id: passwordField
+                    placeholderText: page.passwordState === 1 ? "New password" : "Password"
+                    echoMode: TextInput.Password
+                    iconName: "lock-symbolic"
+                    enabled: !page.savingPassword
+                    Layout.fillWidth: true
+                    Accessible.name: "Remote sign-in password"
+                    onTextChanged: passwordError.text = ""
+                    onAccepted: confirmField.forceActiveFocus()
+                }
+                KTextField {
+                    id: confirmField
+                    placeholderText: "Type it again"
+                    echoMode: TextInput.Password
+                    iconName: "lock-symbolic"
+                    enabled: !page.savingPassword
+                    Layout.fillWidth: true
+                    Accessible.name: "Repeat the remote sign-in password"
+                    onTextChanged: passwordError.text = ""
+                    onAccepted: page.savePassword()
+                }
+                KButton {
+                    kind: "primary"
+                    text: "Save"
+                    busy: page.savingPassword
+                    enabled: !page.savingPassword && passwordField.text.length > 0
+                    onClicked: page.savePassword()
+                }
+            }
+
+            Text {
+                id: passwordError
+                visible: text.length > 0
+                color: Theme.bad
+                font.pixelSize: Theme.textBody - 1
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
         }
     }
 }

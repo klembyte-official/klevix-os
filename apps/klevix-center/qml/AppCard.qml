@@ -12,7 +12,8 @@ Card {
 
     // { id, name, summary, icon, developer, verified, source, installable }
     property var app: ({})
-    readonly property string state: CenterState.busy[app.id] || (CenterState.isInstalled(app.id) ? "installed" : "")
+    readonly property string state: app.builtIn ? "installed"
+        : CenterState.busy[app.id] || (CenterState.isInstalled(app.id) ? "installed" : "")
 
     clickable: true
     padding: 16
@@ -77,6 +78,11 @@ Card {
                     visible: card.state === "installed"
                     text: "Installed"
                     tone: "good"
+                }
+                Badge {
+                    visible: !!card.app.builtIn
+                    text: "Part of Klevix"
+                    tone: "accent"
                 }
                 Badge {
                     visible: card.state.length > 0 && card.state !== "installed"

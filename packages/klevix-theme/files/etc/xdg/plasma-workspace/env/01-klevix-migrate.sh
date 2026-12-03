@@ -119,8 +119,10 @@ klevix_desktop_migrate() {
     if [ "$kdm_have" -lt 3 ]; then
         kdm_backup=$kdm_state/backup-3
         for kdm_file in ksplashrc kdedefaults/ksplashrc; do
-            [ -f "$kdm_config/$kdm_file" ] && [ ! -e "$kdm_backup/$kdm_file" ] || continue
-            grep -Eq '^(Engine|Theme)=' "$kdm_config/$kdm_file" || continue
+            if [ ! -f "$kdm_config/$kdm_file" ] || [ -e "$kdm_backup/$kdm_file" ] ||
+                ! grep -Eq '^(Engine|Theme)=' "$kdm_config/$kdm_file"; then
+                continue
+            fi
             mkdir -p "$(dirname "$kdm_backup/$kdm_file")" &&
                 cp -p "$kdm_config/$kdm_file" "$kdm_backup/$kdm_file" &&
                 klevix_desktop_strip "KSplash Engine|Theme" \

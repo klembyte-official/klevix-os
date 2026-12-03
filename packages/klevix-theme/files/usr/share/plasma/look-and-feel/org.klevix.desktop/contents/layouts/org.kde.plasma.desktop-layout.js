@@ -46,7 +46,7 @@ const clock = panel.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", "true");
 clock.writeConfig("dateFormat", "shortDate");
-clock.writeConfig("showSeconds", "Never");
+clock.writeConfig("showSeconds", "0");
 clock.writeConfig("use24hFormat", "2");
 
 panel.addWidget("org.klevix.quicksettings");

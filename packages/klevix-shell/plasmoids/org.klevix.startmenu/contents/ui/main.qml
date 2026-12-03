@@ -343,7 +343,7 @@ PlasmoidItem {
                 GridLayout {
                     visible: !root.showAllApps
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.fillHeight: false
                     columns: 2
                     columnSpacing: Kirigami.Units.largeSpacing
                     rowSpacing: Kirigami.Units.largeSpacing
@@ -410,6 +410,7 @@ PlasmoidItem {
                         QuickAction { text: "Settings"; iconName: "preferences-system"; onTriggered: { root.expanded = false; exec.run("systemsettings") } }
                     }
                 }
+                Item { Layout.fillHeight: true }
             }
 
             // Footer: profile on the left, power on the right --------------------------------
@@ -463,9 +464,12 @@ PlasmoidItem {
         radius: Kirigami.Units.cornerRadius * 3
         color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
         implicitHeight: body.implicitHeight + Kirigami.Units.largeSpacing * 2
+        // Content from the top; the card itself may be taller than it.
         ColumnLayout {
             id: body
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
             anchors.margins: Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.smallSpacing
             PC3.Label { text: card.title; font.weight: Font.DemiBold; opacity: 0.85 }

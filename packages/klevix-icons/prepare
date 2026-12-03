@@ -23,3 +23,14 @@ chmod +x stub/gtk-update-icon-cache
 (cd upstream && PATH="$(pwd)/../stub:$PATH" bash ./install.sh -d "$(pwd)/../build/icons" -n Klevix -t default >/dev/null)
 find build/icons -name icon-theme.cache -delete
 ls build/icons
+
+# Our names and descriptions in the theme index, and the dark variant takes
+# its app icons from the light one (it only carries the monochrome panel icons).
+sed -i -e 's/^Name=.*/Name=Klevix/' -e 's/^Comment=.*/Comment=The Klevix icon theme/' \
+    -e 's/^Inherits=.*/Inherits=breeze,hicolor/' build/icons/Klevix/index.theme
+sed -i -e 's/^Name=.*/Name=Klevix Dark/' -e 's/^Comment=.*/Comment=The Klevix icon theme for dark panels/' \
+    -e 's/^Inherits=.*/Inherits=Klevix,breeze-dark,hicolor/' build/icons/Klevix-dark/index.theme
+if grep -rqi "win11\|windows" build/icons/*/index.theme; then
+    echo "an icon theme index still names another product" >&2
+    exit 1
+fi

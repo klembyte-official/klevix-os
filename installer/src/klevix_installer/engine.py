@@ -276,6 +276,8 @@ class Installer:
         # The disk passphrase is typed before the system starts: the initial
         # RAM disk carries the chosen keymap (built in the bootloader step).
         self.r.write(self.t("/etc/initramfs-tools/conf.d/klevix-keymap"), "KEYMAP=y\n")
+        # The initramfs hook copies console-setup's cached keymap: rebuild it.
+        self.in_target(["setupcon", "--force", "--save-only"], check=False)
         self.r.run(["ln", "-sf", f"/usr/share/zoneinfo/{cfg.timezone}", self.t("/etc/localtime")])
         self.r.write(self.t("/etc/timezone"), cfg.timezone + "\n")
 

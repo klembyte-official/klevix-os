@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Klevix desktop: KDE Plasma 6 on Wayland in the Klevix look, with the
+# Klevix start menu, quick settings and terminal. klevix-base depends on
+# klevix-desktop as well, so installed systems receive it through updates.
+klevix-desktop
+klevix-theme
+klevix-shell
+klevix-icons
+wezterm

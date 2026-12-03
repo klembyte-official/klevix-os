@@ -1,0 +1,7 @@
+# Search stays on this computer: web search results are opt-in (Settings > Search).
+[Plugins]
+webshortcutsEnabled=false
+org.kde.datetime_sEnabled=true
+
+[General]
+ActivateWhenTypingOnDesktop=false

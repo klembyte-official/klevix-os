@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: fetch the pinned
+# upstream icon theme and install it under the Klevix name.
+set -e
+commit=a5b460a407da143b32f19a503d7fcebb3edf2371
+sha256=358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a
+cache=/var/tmp/klevix-build/cache/upstream
+mkdir -p "$cache"
+tarball="$cache/win11-icon-theme-$commit.tar.gz"
+if [ ! -f "$tarball" ]; then
+    curl -fsSL -o "$tarball.tmp" "https://github.com/yeyushengfan258/Win11-icon-theme/archive/$commit.tar.gz"
+    mv "$tarball.tmp" "$tarball"
+fi
+echo "$sha256  $tarball" | sha256sum -c --quiet
+mkdir -p upstream build/icons
+tar -xzf "$tarball" -C upstream --strip-components=1
+(cd upstream && bash ./install.sh -d "$(pwd)/../build/icons" -n Klevix -t default >/dev/null)
+find build/icons -name icon-theme.cache -delete
+ls build/icons

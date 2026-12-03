@@ -1,0 +1,16 @@
+Source: klevix-icons
+Section: misc
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/yeyushengfan258/Win11-icon-theme
+Rules-Requires-Root: no
+
+Package: klevix-icons
+Architecture: all
+Depends: ${misc:Depends}, hicolor-icon-theme, breeze-icon-theme
+Description: Klevix icon theme
+ A rounded, colourful icon theme in a style familiar from current desktop
+ systems, in a light and a dark variant. Based on Win11-icon-theme by
+ yeyushengfan258 (GPL-3.0), installed under the Klevix name.

@@ -77,8 +77,16 @@ def make_stick(path: Path, budget: bool) -> None:
         helper, guest = "klevix-budget-probe", HERE.parent / "budget/guest"
     else:
         helper, guest = "klevix-test-check", HERE / "guest"
+    late = late_commands(helper)
+    if budget:
+        # The budget is measured on the desktop: the test user logs in by itself.
+        late += (
+            '  - mkdir -p "$TARGET/etc/sddm.conf.d" && '
+            "printf '[Autologin]\\nUser=klevix-ci\\nSession=plasma\\n' "
+            '> "$TARGET/etc/sddm.conf.d/99-ci-autologin.conf"\n'
+        )
     files = {
-        "klevix-autoinstall.yaml": AUTOINSTALL.replace("{late}\n", late_commands(helper)),
+        "klevix-autoinstall.yaml": AUTOINSTALL.replace("{late}\n", late),
         helper: (guest / helper).read_text(),
         f"{helper}.service": (guest / f"{helper}.service").read_text(),
     }

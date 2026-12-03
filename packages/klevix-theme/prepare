@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: render the wallpaper
+# and login backgrounds from the logo library (the logo files are embedded
+# unchanged on a Night background).
+set -e
+branding="$KLEVIX_ROOT/desktop/branding"
+compose="$KLEVIX_ROOT/build/branding/compose.py"
+images=files/usr/share/wallpapers/Klevix/contents/images
+mkdir -p "$images" files/usr/share/sddm/themes/klevix
+for size in 1920x1080 2560x1440 3840x2160; do
+    w=${size%x*}
+    h=${size#*x}
+    python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$images/$size.png" "$w" "$h" --logo-width 0.16
+done
+python3 "$compose" "$branding/svg/klevix-mark.svg" "$images/../screenshot.png" 400 250 --logo-width 0.22
+cp "$branding/svg/klevix-logo-stacked-on-dark.svg" "$branding/svg/klevix-mark.svg" files/usr/share/sddm/themes/klevix/

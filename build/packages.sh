@@ -87,5 +87,21 @@ EOF
     mv "$src_root/${pkg}"_*.deb "$dest/"
 done
 
+# Pinned third-party packages, only when building the whole set.
+if [ $# -eq 0 ]; then
+    cache="$KLEVIX_WORK/cache/third-party"
+    mkdir -p "$cache"
+    while read -r file url sha256; do
+        case "$file" in "" | "#"*) continue ;; esac
+        if [ ! -f "$cache/$file" ]; then
+            log "Fetching $file"
+            curl -fsSL -o "$cache/$file.tmp" "$url"
+            mv "$cache/$file.tmp" "$cache/$file"
+        fi
+        echo "$sha256  $cache/$file" | sha256sum -c --quiet || die "$file does not match its pinned checksum"
+        cp "$cache/$file" "$dest/"
+    done <"$KLEVIX_ROOT/build/third-party.list"
+fi
+
 log "Packages in $dest:"
 ls -1 "$dest" >&2

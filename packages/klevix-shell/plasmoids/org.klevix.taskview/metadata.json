@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
+        "Category": "Windows and Tasks",
+        "Description": "Show all open windows and desktops (Meta+Tab)",
+        "Icon": "view-app-grid-symbolic",
+        "Id": "org.klevix.taskview",
+        "License": "GPL-3.0-or-later",
+        "Name": "Task View",
+        "Version": "1.0",
+        "Website": "https://klevix.klembyte.com"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

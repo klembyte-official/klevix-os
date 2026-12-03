@@ -1,0 +1,4 @@
+# No splash after login: the desktop is ready faster than a splash would show.
+[KSplash]
+Engine=none
+Theme=None

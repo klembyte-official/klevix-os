@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+if [ "$1" = configure ]; then
+    # Apps from Flathub; works offline later, when the network comes up.
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+    # The desktop starts at boot (login screen).
+    systemctl set-default graphical.target >/dev/null 2>&1 || true
+fi
+#DEBHELPER#

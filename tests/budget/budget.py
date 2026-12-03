@@ -86,6 +86,9 @@ def render_markdown(result: dict, checks: list[Check], profile: str) -> str:
         lines.append(f"| {c.name} | {c.value} {c.unit} | {c.limit} {c.unit} | {'pass' if c.ok else 'FAIL'} |")
     if phases:
         lines += ["", "Boot phases (systemd-analyze): " + ", ".join(f"{k} {v} s" for k, v in phases.items())]
+    errors = result.get("qml_errors") or []
+    lines += ["", f"Klevix widget errors (QML): {len(errors)}"]
+    lines += [f"- `{e}`" for e in errors]
     services = result.get("services") or []
     if services:
         lines += ["", "| Running service | Memory |", "| --- | --- |"]

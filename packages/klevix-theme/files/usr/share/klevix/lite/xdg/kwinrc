@@ -1,0 +1,10 @@
+# Lite mode: no blur, transparency or window animations.
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+slidingpopupsEnabled=false
+squashEnabled=false
+scaleEnabled=false
+fadeEnabled=false
+maximizeEnabled=false
+windowapertureEnabled=false

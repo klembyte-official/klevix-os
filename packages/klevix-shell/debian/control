@@ -1,0 +1,30 @@
+Source: klevix-shell
+Section: x11
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-shell
+Architecture: all
+Depends: ${misc:Depends},
+ plasma-workspace,
+ qml6-module-org-kde-coreaddons,
+ qml6-module-org-kde-plasma-plasma5support,
+ qml6-module-org-kde-ksysguard,
+ qml6-module-org-kde-kirigami,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ libnotificationmanager1,
+ network-manager,
+ pulseaudio-utils,
+ rfkill,
+ dbus-bin,
+ power-profiles-daemon,
+ klevix-cli
+Description: Klevix start menu, Task View and quick settings
+ The Klevix taskbar widgets: the start menu with pinned apps, search, system
+ status and calendar; the Task View button; and one panel for quick settings
+ and notifications.

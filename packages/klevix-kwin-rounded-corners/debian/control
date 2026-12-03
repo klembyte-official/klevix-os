@@ -1,0 +1,42 @@
+Source: klevix-kwin-rounded-corners
+Section: x11
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13),
+ cmake,
+ extra-cmake-modules,
+ gettext,
+ kwin-dev (>= 4:6.3),
+ libdrm-dev,
+ libepoxy-dev,
+ libkf6configwidgets-dev,
+ libkf6i18n-dev,
+ libkf6kcmutils-dev,
+ libxcb1-dev,
+ qt6-base-dev,
+ qt6-base-dev-tools,
+ qt6-base-private-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/matinlotfali/KDE-Rounded-Corners
+Rules-Requires-Root: no
+
+Package: klevix-kwin-rounded-corners
+Architecture: any
+# A KWin effect is compiled against KWin's and Qt's private C++ interfaces,
+# which change between KWin feature releases: an effect built for one release
+# can crash the compositor, and with it the whole session, when another
+# release loads it. debian/rules fills ${kwin:Depends} from the kwin-dev and
+# Qt the package was built against:
+#   kwin-wayland (>= <built version>), kwin-wayland (<< <next minor>~),
+#   qt6-base-private-abi (= <built Qt>)
+# so apt never installs the effect next to an incompatible KWin or Qt: it holds
+# back such an update or removes the effect with it. Rebuild this package
+# whenever Debian moves KWin to a new minor release.
+Depends: ${shlibs:Depends}, ${misc:Depends}, ${kwin:Depends}
+Description: Rounded window corners for the Klevix desktop
+ A KWin effect that rounds all four corners of every window, with outlines
+ and shadows that follow the rounded shape. Maximized, tiled and full-screen
+ windows keep square corners.
+ .
+ Upstream KDE-Rounded-Corners by Matin Lotfaliei and contributors (GPL-3.0),
+ built for the KWin release in Debian (Wayland session).

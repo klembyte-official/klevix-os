@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSettings>
 #include <QSysInfo>
 #include <QUrl>
 
@@ -20,6 +21,13 @@ namespace {
 const QString kService = QStringLiteral("Klevix");
 const QString kTokenKey = QStringLiteral("device-token");
 constexpr int kMaxResponse = 8 * 1024 * 1024;
+
+// Shared by every Klevix app (~/.config/klevix/account.conf): only whether
+// this user is signed in, never the token itself.
+QSettings accountSettings()
+{
+    return QSettings(QStringLiteral("klevix"), QStringLiteral("account"));
+}
 
 QByteArray userAgent()
 {
@@ -45,6 +53,12 @@ Api::Api(QObject *parent)
     m_poll.setSingleShot(true);
     connect(&m_poll, &QTimer::timeout, this, &Api::pollToken);
 
+    // Only open the keyring when this user has signed in before: reading it
+    // otherwise makes KWallet ask to create a wallet the moment an app starts.
+    if (!accountSettings().value(QStringLiteral("signedIn"), false).toBool()) {
+        m_ready = true;
+        return;
+    }
     auto *job = new QKeychain::ReadPasswordJob(kService, this);
     job->setAutoDelete(true);
     job->setKey(kTokenKey);
@@ -220,6 +234,7 @@ void Api::storeToken(const QString &token)
     job->setKey(kTokenKey);
     job->setTextData(token);
     job->start();
+    accountSettings().setValue(QStringLiteral("signedIn"), true);
 }
 
 void Api::clearAccount()
@@ -227,6 +242,9 @@ void Api::clearAccount()
     m_token.clear();
     m_user.clear();
     Q_EMIT accountChanged();
+    if (!accountSettings().value(QStringLiteral("signedIn"), false).toBool())
+        return;
+    accountSettings().setValue(QStringLiteral("signedIn"), false);
     auto *job = new QKeychain::DeletePasswordJob(kService, this);
     job->setAutoDelete(true);
     job->setKey(kTokenKey);

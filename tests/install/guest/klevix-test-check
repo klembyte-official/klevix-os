@@ -68,8 +68,8 @@ print(pre[-1] if pre else "")')
     # The output of the snapshot and rollback steps, for diagnosing failures.
     details=$(tail -n 20 "$state/snapshot_taken.out" "$state/klevix_update.out" "$state/rollback.out" 2>&1 | json_escape)
     failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
-    printf 'KLEVIX-TEST-RESULT {"phase":1,%s"rollback_started":%s,"system_state":"%s","failed_units":"%s","doctor":%s}\n' \
-        "$results" "$rollback" "$running" "$failed" "$doctor" >"$serial"
+    printf 'KLEVIX-TEST-RESULT {"phase":1,%s"rollback_started":%s,"system_state":"%s","failed_units":"%s","doctor":%s,"details":%s}\n' \
+        "$results" "$rollback" "$running" "$failed" "$doctor" "$details" >"$serial"
 else
     canary_gone=false
     [ -e /etc/klevix-test-canary ] || canary_gone=true

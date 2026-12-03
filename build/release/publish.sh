@@ -56,10 +56,11 @@ pages="$KLEVIX_WORK/pages"
 rm -rf "${pages:?}"
 git clone --quiet --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/$repo.git" "$pages" 2>/dev/null ||
     die "could not clone the gh-pages branch of $repo"
-# The pool only grows, so older versions stay installable for rollbacks; the
-# index is rebuilt over the whole pool.
+# Older versions stay in the pool so they remain installable for rollbacks,
+# but only the newest KLEVIX_POOL_KEEP of each package: GitHub Pages sites
+# are limited to 1 GB. The index is rebuilt over the pool (repo.sh).
 mkdir -p "$pages/apt"
-"$KLEVIX_ROOT/build/repo.sh" "$pages/apt"
+KLEVIX_POOL_KEEP=${KLEVIX_POOL_KEEP:-5} "$KLEVIX_ROOT/build/repo.sh" "$pages/apt"
 touch "$pages/.nojekyll"
 git -C "$pages" add -A
 if git -C "$pages" diff --cached --quiet; then
@@ -68,9 +69,12 @@ if git -C "$pages" diff --cached --quiet; then
 fi
 name=${KLEVIX_GIT_NAME:-$(git -C "$KLEVIX_ROOT" config user.name)}
 email=${KLEVIX_GIT_EMAIL:-$(git -C "$KLEVIX_ROOT" config user.email)}
+# One commit without history: removed packages do not keep taking space in
+# the repository.
+git -C "$pages" checkout --quiet --orphan gh-pages-new
 git -C "$pages" -c user.name="$name" -c user.email="$email" \
     commit --quiet -m "apt: $KLEVIX_DEB_VERSION"
-git -C "$pages" push --quiet origin gh-pages
+git -C "$pages" push --quiet --force origin gh-pages-new:gh-pages
 
 log "Published packages $KLEVIX_DEB_VERSION"
 [ "$apt_only" = true ] || log "Published $title"

@@ -88,8 +88,14 @@ def list_snapshots() -> list[Snapshot]:
 
 def root_device() -> str:
     """The block device that holds the root Btrfs file system."""
-    out = capture(["findmnt", "-n", "-o", "SOURCE", "/"]).strip()
-    return re.sub(r"\[.*\]$", "", out)
+    # Booted from a snapshot, / is an overlay (the snapshot plus a RAM layer);
+    # /home is always mounted from the same Btrfs file system.
+    for mountpoint in ("/", "/home", "/.snapshots"):
+        out = capture(["findmnt", "-n", "-o", "SOURCE,FSTYPE", mountpoint]).strip()
+        source, _, fstype = out.rpartition(" ")
+        if fstype.strip() == "btrfs" and source:
+            return re.sub(r"\[.*\]$", "", source.strip())
+    raise Failure("cannot find the Btrfs file system of this installation")
 
 
 def kernels_in_boot(boot: Path = Path("/boot")) -> list[str]:

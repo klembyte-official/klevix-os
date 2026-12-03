@@ -22,7 +22,18 @@ export TERM="${TERM:-linux}"
 installer() { python3 -m klevix_installer "$@"; }
 
 installer --unattended-only
-[ $? -eq 10 ] || exit 0
+status=$?
+case $status in
+    0) exit 0 ;; # installed; the machine restarts or powers off
+    10) ;;       # no unattended autoinstall file: the interactive installer
+    *)
+        # Never start over by itself: that would erase the disk again.
+        printf '\nThe unattended install failed (exit status %s). Log: /var/log/klevix-installer.log\n' "$status"
+        printf 'Press Enter for a shell.\n'
+        read -r _
+        exec /bin/bash --login
+        ;;
+esac
 
 graphics=yes
 case " $(cat /proc/cmdline) " in
@@ -35,11 +46,27 @@ if [ "$graphics" = yes ]; then
     export QT_QPA_PLATFORM=wayland
     export QT_QUICK_CONTROLS_STYLE=Basic
     export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    export KLEVIX_GUI_RELAUNCH=1
     export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl
-    # -d: no window decorations, -s: allow switching to a text console.
-    if cage -d -s -- python3 -m klevix_installer --gui 2>/var/log/klevix-installer-gui.log; then
-        exit 0
-    fi
+    state=/run/klevix/gui-state.json
+    rm -f "$state"
+    resume=""
+    while :; do
+        # -d: no window decorations, -s: allow switching to a text console.
+        # shellcheck disable=SC2086
+        cage -d -s -- python3 -m klevix_installer --gui $resume 2>>/var/log/klevix-installer-gui.log
+        status=$?
+        # 20: a keyboard layout was chosen; cage cannot switch keymaps while
+        # running, so the window starts again with it, on the next page.
+        if [ "$status" -ne 20 ] || [ ! -f "$state" ]; then
+            break
+        fi
+        XKB_DEFAULT_LAYOUT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["layout"])' "$state")
+        XKB_DEFAULT_VARIANT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["variant"])' "$state")
+        export XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
+        resume="--resume $state"
+    done
+    [ "$status" -eq 0 ] && exit 0
     echo "The graphical installer could not start; using the text installer." >&2
     sleep 2
 fi

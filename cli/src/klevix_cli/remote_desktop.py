@@ -13,6 +13,7 @@ from __future__ import annotations
 import getpass
 import ipaddress
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -46,6 +47,16 @@ def _rule(source: str) -> list[str]:
     return ["from", source, "to", "any", "port", str(PORT), "proto", "tcp"]
 
 
+def _rdp_rule_numbers(numbered_status: str) -> list[int]:
+    """Numbers of the allow rules for the RDP port in `ufw status numbered` output."""
+    numbers = []
+    for line in numbered_status.splitlines():
+        match = re.match(r"^\[\s*(\d+)\]\s+(\S+)(?:\s+\(v6\))?\s+ALLOW\b", line)
+        if match and match.group(2) == f"{PORT}/tcp":
+            numbers.append(int(match.group(1)))
+    return numbers
+
+
 def _validate(addresses: list[str]) -> list[str]:
     result = []
     for address in addresses:
@@ -73,15 +84,22 @@ def command(args, out: Output) -> int:
 
     if args.state == "off":
         subprocess.run(["systemctl", "--user", "disable", "--now", UNIT], capture_output=True)
-        _config("Autostart", "false")
-        status = capture(["sudo", "ufw", "status"])
-        for line in status.splitlines():
-            parts = line.split()
-            if parts and parts[0] in (f"{PORT}/tcp", f"{PORT}/tcp (v6)") and "ALLOW" in parts:
-                _sudo(["ufw", "delete", "allow", *_rule(parts[-1] if parts[-1] != "Anywhere" else "any")])
-        if AUTOLOGIN.exists():
-            _sudo(["rm", "-f", str(AUTOLOGIN)])
-        _autostart_file().unlink(missing_ok=True)
+        try:
+            _config("Autostart", "false")
+            # Rule numbers shift after each delete: remove from the highest down.
+            for number in sorted(
+                _rdp_rule_numbers(capture(["sudo", "ufw", "status", "numbered"])), reverse=True
+            ):
+                _sudo(["ufw", "--force", "delete", str(number)])
+            left = _rdp_rule_numbers(capture(["sudo", "ufw", "status", "numbered"]))
+            if left:
+                raise Failure(
+                    f"{len(left)} firewall rule(s) for port {PORT} are still open; see 'sudo ufw status'"
+                )
+        finally:
+            if AUTOLOGIN.exists():
+                _sudo(["rm", "-f", str(AUTOLOGIN)])
+            _autostart_file().unlink(missing_ok=True)
         out.event("done", "Remote desktop is off, and the firewall closed for it.")
         return EXIT_OK
 

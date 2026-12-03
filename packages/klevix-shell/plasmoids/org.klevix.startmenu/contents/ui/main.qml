@@ -292,11 +292,18 @@ PlasmoidItem {
                             onEntered: pinned.currentIndex = index
                             onClicked: { pinned.model.trigger(index, "", null); root.expanded = false }
                             drag.target: dragProxy
-                            onPressed: dragProxy.from = index
+                            onPressed: {
+                                // Start the drag from this tile, not from where the last one ended.
+                                dragProxy.from = -1
+                                const start = parent.mapToItem(dragProxy.parent, 0, 0)
+                                dragProxy.x = start.x
+                                dragProxy.y = start.y
+                                dragProxy.from = index
+                            }
                             onReleased: {
                                 if (dragProxy.Drag.active) {
-                                    const to = pinned.indexAt(dragProxy.x + dragProxy.width / 2 + pinned.contentX,
-                                                              dragProxy.y + dragProxy.height / 2 + pinned.contentY)
+                                    const centre = dragProxy.mapToItem(pinned.contentItem, dragProxy.width / 2, dragProxy.height / 2)
+                                    const to = pinned.indexAt(centre.x, centre.y)
                                     if (to >= 0 && to !== dragProxy.from)
                                         pinned.model.moveRow(dragProxy.from, to)
                                 }

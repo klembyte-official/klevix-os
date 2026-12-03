@@ -179,8 +179,13 @@ def cmd_profile(args, out: Output) -> int:
         out.event("profile", f"{name}{' (automatic)' if auto else ''}", profile=name, automatic=auto)
         return EXIT_OK
     if args.name == "auto":
-        require_root(sys.argv[1:])
-        Path("/etc/klevix/profile-manual").unlink(missing_ok=True)
+        # Works without root (the game mode tile): only a manual choice made
+        # with sudo leaves a marker that needs root to remove.
+        marker = Path("/etc/klevix/profile-manual")
+        if marker.exists():
+            if os.geteuid() != 0:
+                raise Failure("the profile was fixed with sudo; run 'sudo klevix profile auto'")
+            marker.unlink()
         run(["powerprofilesctl", "set", "balanced"])
         out.event("done", "Power profile: automatic (gaming while a game runs, efficient otherwise).")
         return EXIT_OK

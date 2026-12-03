@@ -18,3 +18,5 @@ files/etc/apt/apt.conf.d/90klevix-snapshot-menu etc/apt/apt.conf.d/
 files/usr/share/klevix/branding/* usr/share/klevix/branding/
 files/usr/share/fonts/klevix/* usr/share/fonts/klevix/
 files/etc/apt/apt.conf.d/60klevix-recommends etc/apt/apt.conf.d/
+files/usr/libexec/klevix/sync-efi-boot usr/libexec/klevix/
+files/etc/apt/apt.conf.d/91klevix-efi-boot etc/apt/apt.conf.d/

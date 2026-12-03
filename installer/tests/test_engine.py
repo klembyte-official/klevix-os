@@ -36,7 +36,7 @@ def dry_install(fixture=fixtures.VM_EMPTY, firmware="uefi", ram=8 * GiB, nvidia=
 
 class DryRunTests(unittest.TestCase):
     def test_full_install_on_a_vm(self):
-        installer, cmds, files, progress, _ = dry_install()
+        _installer, cmds, files, progress, _ = dry_install()
         joined = "\n".join(cmds)
         self.assertIn("sgdisk --zap-all /dev/vda", joined)
         self.assertIn("cryptsetup luksFormat --type luks2", joined)

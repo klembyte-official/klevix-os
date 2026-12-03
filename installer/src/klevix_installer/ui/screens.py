@@ -631,6 +631,10 @@ class InstallScreen(StepScreen):
         except (InstallError, LookupError, ValueError, OSError) as exc:
             app.call_from_thread(self.failed, str(exc))
             return
+        except Exception as exc:  # never leave the screen at a frozen progress bar
+            app.install_log(f"unexpected error: {exc!r}")
+            app.call_from_thread(self.failed, f"Unexpected error: {exc}")
+            return
         app.call_from_thread(self.finished, installer.notes)
 
     def show_progress(self, fraction: float, title: str) -> None:

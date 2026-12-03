@@ -58,6 +58,8 @@ ApplicationWindow {
     }
     // Development aid (tools/gui_check.py): render the whole window, popups included.
     function grabTo(path) { contentItem.parent.grabToImage(result => result.saveToFile(path)) }
+    // Restarted with another keyboard layout: open the page after Language properly.
+    Component.onCompleted: if (startStep > 0 && startStep < 6) Qt.callLater(() => win.go(startStep))
     Timer { id: focusTimer; interval: 50; onTriggered: { const p = pages.itemAt(win.step); if (p.firstField) p.firstField.forceActiveFocus() } }
 
     Shortcut { sequences: ["Return", "Enter"]; enabled: !eraseDialog.visible && !logPopup.visible; onActivated: win.next() }

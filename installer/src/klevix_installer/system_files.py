@@ -77,6 +77,16 @@ def keyboard(cfg: InstallConfig) -> str:
     )
 
 
+def kxkbrc(cfg: InstallConfig) -> str:
+    """The keyboard layout for Plasma (~/.config/kxkbrc)."""
+    return (
+        "[Layout]\n"
+        f"LayoutList={cfg.keyboard.layout}\n"
+        f"VariantList={cfg.keyboard.variant}\n"
+        "Use=true\n"
+    )
+
+
 def nm_connections(network: Network) -> dict[str, str]:
     """NetworkManager keyfiles by file name. DHCP on ethernet needs none."""
     files: dict[str, str] = {}

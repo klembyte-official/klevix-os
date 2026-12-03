@@ -79,6 +79,12 @@ PlasmoidItem {
             const n = parseInt(out.replace(/[^0-9]/g, ""))
             root.brightnessMax = isNaN(n) ? 0 : n
         })
+        exec.run("dbus-send --session --print-reply=literal --dest=org.kde.Solid.PowerManagement"
+                 + " /org/kde/Solid/PowerManagement/Actions/BrightnessControl"
+                 + " org.kde.Solid.PowerManagement.Actions.BrightnessControl.brightness", out => {
+            const n = parseInt(out.replace(/[^0-9]/g, ""))
+            root.brightness = isNaN(n) ? -1 : n
+        })
     }
 
     // --- Taskbar button --------------------------------------------------------------------
@@ -210,6 +216,8 @@ PlasmoidItem {
                 PC3.Slider {
                     Layout.fillWidth: true
                     from: 1; to: root.brightnessMax
+                    // Follows the current brightness until the user moves it (then the binding ends).
+                    value: root.brightness > 0 ? root.brightness : root.brightnessMax
                     onMoved: exec.run("dbus-send --session --type=method_call --dest=org.kde.Solid.PowerManagement"
                                       + " /org/kde/Solid/PowerManagement/Actions/BrightnessControl"
                                       + " org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness int32:" + Math.round(value))

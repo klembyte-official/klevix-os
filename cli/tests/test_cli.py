@@ -69,3 +69,23 @@ class OutputTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+UFW_NUMBERED = """Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 22/tcp                     ALLOW IN    Anywhere
+[ 2] 3389/tcp                   ALLOW IN    10.0.0.0/8                 # Remote desktop
+[ 3] 3389/tcp                   ALLOW IN    203.0.113.7                # Remote desktop
+[ 4] 33890/tcp                  ALLOW IN    Anywhere
+[ 5] 22/tcp (v6)                ALLOW IN    Anywhere (v6)
+[ 6] 3389/tcp (v6)              ALLOW IN    fe80::/10                  # Remote desktop
+"""
+
+
+class RemoteDesktopTests(unittest.TestCase):
+    def test_finds_every_rdp_rule_and_only_those(self):
+        from klevix_cli.remote_desktop import _rdp_rule_numbers
+
+        self.assertEqual(_rdp_rule_numbers(UFW_NUMBERED), [2, 3, 6])

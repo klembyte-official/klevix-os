@@ -246,7 +246,10 @@ def from_autoinstall(data: dict[str, Any]) -> tuple[InstallConfig, bool]:
     cfg = InstallConfig()
     cfg.locale = str(data.get("locale", cfg.locale))
     kb = _section(data, "keyboard")
-    cfg.keyboard = Keyboard(layout=str(kb.get("layout", "us")), variant=str(kb.get("variant", "intl") or ""))
+    layout = str(kb.get("layout", "us"))
+    # "intl" is a variant of the US layout only; other layouts default to none.
+    default_variant = "intl" if layout == "us" else ""
+    cfg.keyboard = Keyboard(layout=layout, variant=str(kb.get("variant", default_variant) or ""))
     cfg.timezone = str(data.get("timezone", cfg.timezone))
 
     net = _section(data, "network")

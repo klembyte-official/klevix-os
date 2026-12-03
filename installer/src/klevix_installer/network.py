@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import shlex
 import subprocess
 
@@ -51,12 +52,13 @@ def apply(network: Network, runner: Runner) -> None:
     """Bring the installer environment online as configured (DHCP needs nothing)."""
     if network.mode == "static":
         s = network.static
+        family = "ipv4" if ipaddress.ip_interface(s.address).version == 4 else "ipv6"
         cmd = ["nmcli", "connection", "add", "type", "ethernet", "con-name", "klevix-install",
-               "ifname", s.interface or "*", "ipv4.method", "manual", "ipv4.addresses", s.address]  # fmt: skip
+               "ifname", s.interface or "*", f"{family}.method", "manual", f"{family}.addresses", s.address]  # fmt: skip
         if s.gateway:
-            cmd += ["ipv4.gateway", s.gateway]
+            cmd += [f"{family}.gateway", s.gateway]
         if s.dns:
-            cmd += ["ipv4.dns", " ".join(s.dns)]
+            cmd += [f"{family}.dns", " ".join(s.dns)]
         runner.run(["nmcli", "connection", "delete", "klevix-install"], check=False)
         runner.run(cmd, check=False)
         runner.run(["nmcli", "connection", "up", "klevix-install"], check=False)
@@ -67,4 +69,7 @@ def apply(network: Network, runner: Runner) -> None:
         # Not through runner.run: the command line holds the wifi password.
         runner.log(f"$ nmcli device wifi connect {shlex.quote(network.wifi.ssid)} password ***")
         if not runner.dry_run:
-            subprocess.run(cmd, capture_output=True, timeout=60, check=False)
+            try:
+                subprocess.run(cmd, capture_output=True, timeout=60, check=False)
+            except subprocess.TimeoutExpired:
+                runner.log("connecting to the wifi network timed out")

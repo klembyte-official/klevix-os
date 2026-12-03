@@ -9,10 +9,13 @@ installer and autoinstall use) or returns an error message for the page.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
@@ -31,6 +34,11 @@ from ..model import (
     validate_passphrase,
 )
 from ..runner import Runner
+
+# The launcher restarts the window with another keyboard layout when the
+# installer exits with this status; the chosen language page values wait here.
+RELAUNCH_STATUS = 20
+RESUME_STATE = Path("/run/klevix/gui-state.json")
 
 
 class Backend(QObject):
@@ -161,7 +169,28 @@ class Backend(QObject):
         self.cfg.locale = locale
         self.cfg.keyboard.layout, self.cfg.keyboard.variant = layout, variant
         self.cfg.timezone = timezone or "Etc/UTC"
+        if self._needs_relaunch(layout, variant):
+            # cage cannot switch the keymap of a running session; restart the
+            # window with the chosen layout so passwords are typed with it.
+            RESUME_STATE.parent.mkdir(parents=True, exist_ok=True)
+            RESUME_STATE.write_text(
+                json.dumps(
+                    {"locale": locale, "layout": layout, "variant": variant, "timezone": self.cfg.timezone}
+                )
+            )
+            self.log(f"restarting the window with keyboard {layout}:{variant}")
+            from PySide6.QtCore import QTimer
+            from PySide6.QtGui import QGuiApplication
+
+            QTimer.singleShot(0, lambda: QGuiApplication.exit(RELAUNCH_STATUS))
+            return "async"
         return ""
+
+    def _needs_relaunch(self, layout: str, variant: str) -> bool:
+        if self.dry_run or os.environ.get("KLEVIX_GUI_RELAUNCH") != "1":
+            return False
+        active = (os.environ.get("XKB_DEFAULT_LAYOUT", ""), os.environ.get("XKB_DEFAULT_VARIANT", ""))
+        return active != (layout, variant)
 
     @Slot(str, str, str, str, str, str, str, result=str)
     def setNetwork(self, mode, iface, address, gateway, dns, ssid, wifi_password) -> str:
@@ -307,6 +336,10 @@ class Backend(QObject):
             installer.run()
         except (InstallError, ConfigError, LookupError, ValueError, OSError) as exc:
             self.installFailed.emit(str(exc))
+            return
+        except Exception as exc:  # never leave the screen at a frozen progress bar
+            self.log(f"unexpected error: {exc!r}")
+            self.installFailed.emit(f"Unexpected error: {exc}")
             return
         self.installFinished.emit(installer.notes)
 

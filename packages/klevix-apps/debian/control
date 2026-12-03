@@ -1,0 +1,82 @@
+Source: klevix-apps
+Section: kde
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13),
+ cmake,
+ ninja-build,
+ extra-cmake-modules,
+ qt6-base-dev,
+ qt6-declarative-dev,
+ qt6-declarative-dev-tools,
+ qtkeychain-qt6-dev,
+ libkf6windowsystem-dev,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtcore,
+ qml6-module-org-kde-prison,
+ qml6-module-qtquick-window,
+ qml6-module-qtqml-workerscript,
+ qml6-module-qtqml-models,
+ qt6-svg-plugins
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-center
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ klevix-apps-runtime (= ${binary:Version}),
+ flatpak,
+ qml6-module-org-kde-prison
+Description: Klevix Center: apps, updates, performance and snapshots
+ The Klevix hub: the store (Klevix store apps, checked against the hash the
+ Klevix website pinned, and Flathub), your apps, updates with a snapshot
+ first, live performance and a task manager (Ctrl+Shift+Esc), snapshots, and
+ the optional Klevix account.
+
+Package: klevix-settings
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ klevix-apps-runtime (= ${binary:Version})
+Description: Klevix Settings
+ Settings for Klevix in plain language: appearance and lite mode, network
+ and firewall, remote desktop, power, apps, accounts, privacy, updates and
+ about. KDE System Settings stays available for expert options.
+
+Package: klevix-welcome
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ klevix-apps-runtime (= ${binary:Version}),
+ flatpak,
+ qml6-module-org-kde-prison
+Description: Welcome to Klevix (first start)
+ Shown once at the first sign-in: dark or light and the accent colour,
+ popular apps, privacy choices (all off unless you turn them on), the
+ optional Klevix account and a short tour. Reopen it from the start menu.
+
+Package: klevix-apps-runtime
+Architecture: all
+Depends: ${misc:Depends},
+ klevix-cli,
+ pkexec,
+ dbus-bin,
+ fonts-inter,
+ qt6-svg-plugins,
+ qt6-wayland,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-window,
+ qml6-module-qtqml-workerscript,
+ qml6-module-qtqml-models,
+ qml6-module-qtcore
+Description: Shared run-time pieces of the Klevix apps
+ The Qt Quick modules, plugins and tools that Klevix Center, Settings and
+ Welcome need at run time (the shared Klevix design system is built into
+ each app).

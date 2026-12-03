@@ -65,7 +65,9 @@ for pkg in "${packages[@]}"; do
     work="$src_root/$pkg"
     cp -a "$KLEVIX_ROOT/packages/$pkg" "$work"
     fix_modes "$pkg" "$work"
-    rm -f "$dest/${pkg}"_*.deb
+    # A source package can build several binary packages (klevix-apps).
+    binaries=$(sed -n "s/^Package: *//p" "$work/debian/control")
+    for binary in $binaries; do rm -f "$dest/${binary}"_*.deb; done
 
     if [ -x "$work/prepare" ]; then
         (cd "$work" && ./prepare)
@@ -80,11 +82,27 @@ $pkg ($KLEVIX_DEB_VERSION) $KLEVIX_DEBIAN; urgency=medium
  -- Klembyte <hello@klembyte.com>  $(date -u -R -d "@$SOURCE_DATE_EPOCH")
 EOF
 
+    # Compiled packages (the apps, the KWin effect) need their Build-Depends
+    # in the build container; install what is missing.
+    if ! (cd "$work" && dpkg-checkbuilddeps >/dev/null 2>&1); then
+        require_root "installing build dependencies for $pkg"
+        log "Installing build dependencies for $pkg"
+        if [ -z "${KLEVIX_APT_UPDATED:-}" ]; then
+            apt-get update -qq >/dev/null
+            KLEVIX_APT_UPDATED=1
+        fi
+        (cd "$work" && DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -qq --no-install-recommends ./ >/dev/null) ||
+            die "could not install the build dependencies of $pkg"
+    fi
+
     (cd "$work" && dpkg-buildpackage --build=binary --no-sign -rfakeroot >"$work.log" 2>&1) || {
         tail -n 40 "$work.log" >&2
         die "$pkg failed to build (full log: $work.log)"
     }
-    mv "$src_root/${pkg}"_*.deb "$dest/"
+    for binary in $binaries; do
+        mv "$src_root/${binary}"_*.deb "$dest/"
+    done
+    rm -f "$src_root"/*-dbgsym_*.deb
 done
 
 # Pinned third-party packages, only when building the whole set.

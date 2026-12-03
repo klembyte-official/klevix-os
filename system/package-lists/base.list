@@ -16,6 +16,8 @@ amd64-microcode
 shim-signed
 grub-efi-amd64-signed
 grub-efi-amd64
+# BIOS boot modules (no conflict with grub-efi-amd64); the installer uses them on legacy machines
+grub-pc-bin
 efibootmgr
 mokutil
 plymouth
@@ -41,6 +43,10 @@ nano
 bash-completion
 zsh
 zstd
+pciutils
+parted
+gdisk
+rsync
 
 # Network, firewall, remote access
 network-manager
@@ -53,3 +59,4 @@ apparmor
 # Klevix
 klevix-base
 klevix-archive-keyring
+klevix-cli

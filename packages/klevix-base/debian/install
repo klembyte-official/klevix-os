@@ -2,4 +2,9 @@ files/usr/lib/os-release.klevix usr/lib/
 files/etc/issue.klevix etc/
 files/etc/issue.net.klevix etc/
 files/etc/apt/sources.list.d/klevix.sources etc/apt/sources.list.d/
+files/etc/systemd/zram-generator.conf etc/systemd/
+files/etc/ssh/sshd_config.d/10-klevix.conf etc/ssh/sshd_config.d/
+files/etc/default/grub.d/10-klevix.cfg etc/default/grub.d/
+files/etc/skel/.zshrc etc/skel/
 files/usr/share/klevix/version usr/share/klevix/
+files/usr/share/klevix/zsh/klevix.zsh usr/share/klevix/zsh/

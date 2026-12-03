@@ -6,7 +6,9 @@ After=multi-user.target network-online.target
 Wants=network-online.target
 
 [Service]
-Type=oneshot
+# simple, not oneshot: the script waits for the boot to finish, and a oneshot
+# unit would itself hold the boot open.
+Type=simple
 ExecStart=/usr/local/libexec/klevix-test-check
 StandardOutput=journal
 TimeoutStartSec=30min

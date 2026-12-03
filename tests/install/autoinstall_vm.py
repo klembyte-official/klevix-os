@@ -98,7 +98,7 @@ def unlock(vm: VM, timeout: float) -> None:
 
 
 def result_line(vm: VM, timeout: float) -> dict:
-    match = vm.expect(r"KLEVIX-TEST-RESULT (\{.*\})", timeout)
+    match = vm.expect(r"KLEVIX-TEST-RESULT (\{.*\})\n", timeout)
     return json.loads(match.group(1))
 
 
@@ -131,7 +131,8 @@ def main() -> int:
         with VM(cfg, args.logs / "install.serial.log") as vm:
             vm.expect(r"KLEVIX-INSTALL-START", 300)
             started = vm.elapsed
-            match = vm.expect(r"KLEVIX-INSTALL-(DONE seconds=(\d+)|FAILED.*)", 1800)
+            # Up to the newline: serial output can arrive mid-line.
+            match = vm.expect(r"KLEVIX-INSTALL-(DONE seconds=(\d+)|FAILED.*)\n", 1800)
             if match.group(1).startswith("FAILED"):
                 raise VMError(f"install failed: {match.group(0)}")
             minutes = (vm.elapsed - started) / 60

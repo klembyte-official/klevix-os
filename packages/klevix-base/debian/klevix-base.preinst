@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+divert() {
+    dpkg-divert --package klevix-base --add --rename \
+        --divert "$1.debian" "$1"
+}
+
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    divert /usr/lib/os-release
+    divert /etc/issue
+    divert /etc/issue.net
+fi
+
+#DEBHELPER#

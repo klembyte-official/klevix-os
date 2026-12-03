@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	gpg --no-default-keyring --homedir "$(CURDIR)/debian/gnupg" --batch \
+		--dearmor --output klevix-archive-keyring.gpg keys/klevix-archive.asc
+
+override_dh_auto_clean:
+	rm -rf klevix-archive-keyring.gpg debian/gnupg

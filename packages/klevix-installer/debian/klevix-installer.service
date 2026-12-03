@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Klevix installer
+Documentation=https://klevix.klembyte.com/docs
+ConditionKernelCommandLine=klevix.installer
+After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service
+Conflicts=getty@tty1.service
+Before=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/klevix/installer-launch
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+Restart=always
+RestartSec=1
+Environment=TERM=linux
+
+[Install]
+WantedBy=multi-user.target

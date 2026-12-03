@@ -1,0 +1,16 @@
+PRETTY_NAME="Klevix @KLEVIX_VERSION@ @KLEVIX_CODENAME@ (@KLEVIX_BUILD@)"
+NAME="Klevix"
+VERSION="@KLEVIX_VERSION@ (@KLEVIX_BUILD@)"
+VERSION_ID="@KLEVIX_VERSION@"
+VERSION_CODENAME=@KLEVIX_DEBIAN@
+ID=klevix
+ID_LIKE=debian
+BUILD_ID="@KLEVIX_BUILD@"
+LOGO=klevix
+ANSI_COLOR="38;2;255;122;47"
+HOME_URL="https://klevix.klembyte.com"
+DOCUMENTATION_URL="https://klevix.klembyte.com/docs"
+SUPPORT_URL="https://klevix.klembyte.com/forum"
+BUG_REPORT_URL="https://klevix.klembyte.com/forum/bugs/new"
+DEBIAN_CODENAME=@KLEVIX_DEBIAN@
+KLEVIX_CODENAME="@KLEVIX_CODENAME@"

@@ -1,0 +1,5 @@
+Types: deb
+URIs: @KLEVIX_APT_URL@
+Suites: @KLEVIX_DEBIAN@
+Components: main
+Signed-By: /usr/share/keyrings/klevix-archive-keyring.gpg

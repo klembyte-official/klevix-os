@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+undivert() {
+    rm -f "$1"
+    dpkg-divert --package klevix-base --remove --rename \
+        --divert "$1.debian" "$1"
+}
+
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
+    undivert /usr/lib/os-release
+    undivert /etc/issue
+    undivert /etc/issue.net
+fi
+
+#DEBHELPER#

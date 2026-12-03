@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installed system: core. Every package here costs disk and possibly RAM;
+# anything that runs a daemon must be justified in docs/performance.md.
+
+# Kernel, firmware, microcode
+linux-image-amd64
+firmware-linux
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-realtek
+firmware-iwlwifi
+intel-microcode
+amd64-microcode
+
+# Boot: Secure Boot via Debian's signed shim and GRUB
+shim-signed
+grub-efi-amd64-signed
+grub-efi-amd64
+efibootmgr
+mokutil
+plymouth
+
+# Storage: Btrfs, LUKS2, snapshots
+btrfs-progs
+cryptsetup
+cryptsetup-initramfs
+dosfstools
+snapper
+
+# Core userland
+systemd-sysv
+systemd-zram-generator
+sudo
+locales
+console-setup
+keyboard-configuration
+ca-certificates
+curl
+less
+nano
+bash-completion
+zsh
+zstd
+
+# Network, firewall, remote access
+network-manager
+openssh-server
+ufw
+
+# Security
+apparmor
+
+# Klevix
+klevix-base
+klevix-archive-keyring

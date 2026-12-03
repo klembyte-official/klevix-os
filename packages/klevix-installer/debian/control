@@ -1,0 +1,15 @@
+Source: klevix-installer
+Section: admin
+Priority: optional
+Maintainer: Klembyte <os@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-installer
+Architecture: all
+Depends: ${misc:Depends}
+Description: Klevix text installer
+ Keyboard-driven installer that runs on the first console of the Klevix ISO.
+ It is removed from the installed system.

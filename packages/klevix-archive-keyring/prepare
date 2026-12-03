@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by build/packages.sh in a copy of this directory: use the key that signs
+# this build (the committed release key, or the development key).
+set -e
+cp "$KLEVIX_WORK/gnupg/public.asc" keys/klevix-archive.asc

@@ -1,0 +1,5 @@
+files/usr/lib/os-release.klevix usr/lib/
+files/etc/issue.klevix etc/
+files/etc/issue.net.klevix etc/
+files/etc/apt/sources.list.d/klevix.sources etc/apt/sources.list.d/
+files/usr/share/klevix/version usr/share/klevix/

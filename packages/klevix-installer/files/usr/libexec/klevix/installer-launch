@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Starts the installer on tty1. The installer itself arrives in phase 2; until
+# then this reports readiness on the serial console (for the QEMU smoke test)
+# and offers a shell.
+
+# shellcheck source=/dev/null
+. /usr/lib/os-release
+
+if [ -w /dev/ttyS0 ]; then
+    printf 'KLEVIX-INSTALLER-READY version="%s"\n' "$VERSION" >/dev/ttyS0 2>/dev/null || true
+fi
+
+clear
+printf '\n  klevi\033[38;2;255;122;47mx\033[0m  %s\n\n' "$VERSION"
+printf '  The installer is not part of this build yet.\n'
+printf '  Press Enter for a root shell.\n\n'
+read -r _
+exec /bin/bash --login

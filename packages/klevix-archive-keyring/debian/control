@@ -1,0 +1,14 @@
+Source: klevix-archive-keyring
+Section: misc
+Priority: important
+Maintainer: Klembyte <os@klembyte.com>
+Build-Depends: debhelper-compat (= 13), gnupg
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-archive-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Description: OpenPGP key of the Klevix apt repository
+ The public key apt uses to verify packages from the Klevix repository.

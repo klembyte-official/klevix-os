@@ -1,0 +1,17 @@
+Source: klevix-base
+Section: admin
+Priority: required
+Maintainer: Klembyte <os@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Vcs-Git: https://github.com/klembyte-official/klevix-os.git
+Vcs-Browser: https://github.com/klembyte-official/klevix-os
+Rules-Requires-Root: no
+
+Package: klevix-base
+Architecture: all
+Depends: base-files, klevix-archive-keyring, ${misc:Depends}
+Description: Klevix base system identity
+ Identifies the system as Klevix: os-release, the login banner and the Klevix
+ apt repository. Every Klevix installation has this package.

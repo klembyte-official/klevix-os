@@ -521,6 +521,11 @@ class Installer:
 
     def finish(self) -> None:
         # NetworkManager rewrites /etc/resolv.conf on first boot.
+        # Do the one-time work systemd would otherwise do on the first boot
+        # (ldconfig.service and systemd-update-done run when /usr is newer
+        # than the .updated stamps): the first start is as fast as the rest.
+        self.in_target(["ldconfig"], check=False)
+        self.r.run(["touch", self.t("/etc/.updated"), self.t("/var/.updated")], check=False)
         if self.log_file:
             self.r.run(["cp", self.log_file, self.t(f"{STATE_DIR}/install.log")], check=False)
             self.r.run(["chmod", "600", self.t(f"{STATE_DIR}/install.log")], check=False)

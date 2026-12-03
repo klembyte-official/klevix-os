@@ -1,0 +1,15 @@
+Source: klevix-boot-theme
+Section: misc
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-boot-theme
+Architecture: all
+Depends: ${misc:Depends}, plymouth, plymouth-label, fonts-inter, grub-common, initramfs-tools
+Description: Klevix boot menu and boot splash
+ The GRUB theme and the Plymouth boot splash of Klevix: the Spark loader on
+ Night, with a passphrase prompt for encrypted disks.

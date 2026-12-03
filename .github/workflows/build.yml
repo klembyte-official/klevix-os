@@ -188,7 +188,7 @@ jobs:
         if: always()
         with:
           name: budget
-          path: out/test/budget.*
+          path: out/test/budget*
           retention-days: 90
 
   budget-pending:

@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Put what the snapshot overlay script needs into the initramfs.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs)
+    prereqs
+    exit 0
+    ;;
+esac
+# shellcheck source=/dev/null
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules overlay
+btrfs=$(command -v btrfs || true)
+if [ -n "$btrfs" ]; then
+    copy_exec "$btrfs" /usr/bin
+fi
+exit 0

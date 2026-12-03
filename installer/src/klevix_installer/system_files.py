@@ -77,6 +77,16 @@ def keyboard(cfg: InstallConfig) -> str:
     )
 
 
+def kxkbrc(cfg: InstallConfig) -> str:
+    """The keyboard layout for Plasma (~/.config/kxkbrc)."""
+    return (
+        "[Layout]\n"
+        f"LayoutList={cfg.keyboard.layout}\n"
+        f"VariantList={cfg.keyboard.variant}\n"
+        "Use=true\n"
+    )
+
+
 def nm_connections(network: Network) -> dict[str, str]:
     """NetworkManager keyfiles by file name. DHCP on ethernet needs none."""
     files: dict[str, str] = {}
@@ -190,8 +200,8 @@ def snapper_root_config(template: str) -> str:
 
 
 def grub_defaults(cfg: InstallConfig) -> str:
-    args = ["quiet", *cfg.kernel_args]
-    return (
-        "# Written by the Klevix installer for this machine.\n"
-        f'GRUB_CMDLINE_LINUX_DEFAULT="{" ".join(args)}"\n'
-    )
+    """Per-machine kernel parameters, added to the Klevix defaults (quiet, splash)."""
+    lines = ["# Written by the Klevix installer for this machine."]
+    if cfg.kernel_args:
+        lines.append(f'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {" ".join(cfg.kernel_args)}"')
+    return "\n".join(lines) + "\n"

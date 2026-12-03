@@ -1,0 +1,59 @@
+Source: klevix-desktop
+Section: metapackages
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-desktop
+Architecture: all
+Depends: ${misc:Depends},
+ klevix-theme,
+ klevix-shell,
+ plasma-desktop,
+ plasma-workspace,
+ kwin-wayland,
+ xwayland,
+ sddm,
+ plasma-nm,
+ plasma-pa,
+ powerdevil,
+ bluedevil,
+ kscreen,
+ kde-cli-tools,
+ polkit-kde-agent-1,
+ libpam-kwallet5,
+ xdg-desktop-portal-kde,
+ systemsettings,
+ kinfocenter,
+ dolphin,
+ ark,
+ gwenview,
+ okular,
+ kwrite,
+ kde-spectacle,
+ plasma-systemmonitor,
+ qml6-module-org-kde-ksysguard,
+ breeze,
+ breeze-gtk-theme,
+ kde-config-gtk-style,
+ pipewire-audio,
+ pipewire-pulse,
+ wireplumber,
+ fontconfig,
+ fonts-inter,
+ fonts-noto-color-emoji,
+ flatpak,
+ power-profiles-daemon,
+ gamemode,
+ krdp,
+ spice-vdagent,
+ wezterm
+Description: The Klevix desktop
+ KDE Plasma 6 on Wayland in the Klevix look: the shell, login screen, file
+ manager, terminal, sound, network, Bluetooth, power profiles, remote desktop
+ (off by default) and Flatpak with Flathub.
+ .
+ Deliberately lean: no extra daemons at idle beyond what the desktop needs.

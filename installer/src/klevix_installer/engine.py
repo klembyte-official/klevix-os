@@ -273,6 +273,11 @@ class Installer:
         self.in_target(["locale-gen"])
         self.r.write(self.t("/etc/default/locale"), system_files.default_locale(cfg))
         self.r.write(self.t("/etc/default/keyboard"), system_files.keyboard(cfg))
+        # The disk passphrase is typed before the system starts: the initial
+        # RAM disk carries the chosen keymap (built in the bootloader step).
+        self.r.write(self.t("/etc/initramfs-tools/conf.d/klevix-keymap"), "KEYMAP=y\n")
+        # The initramfs hook copies console-setup's cached keymap: rebuild it.
+        self.in_target(["setupcon", "--force", "--save-only"], check=False)
         self.r.run(["ln", "-sf", f"/usr/share/zoneinfo/{cfg.timezone}", self.t("/etc/localtime")])
         self.r.write(self.t("/etc/timezone"), cfg.timezone + "\n")
 
@@ -313,6 +318,10 @@ class Installer:
         else:
             self.in_target(["chpasswd"], input=f"{acc.username}:{acc.password}\n")
         self.in_target(["passwd", "--lock", "root"])
+        # Plasma keeps its own layout setting; start it with the chosen one.
+        home = f"/home/{acc.username}"
+        self.r.write(self.t(f"{home}/.config/kxkbrc"), system_files.kxkbrc(self.cfg))
+        self.in_target(["chown", "-R", f"{acc.username}:{acc.username}", f"{home}/.config"])
         if self.ssh_keys:
             home = f"/home/{acc.username}"
             self.r.write(self.t(f"{home}/.ssh/authorized_keys"), self.ssh_keys, 0o600)
@@ -383,15 +392,39 @@ class Installer:
         # The Klevix repository may not hold this build yet; Debian's must work.
         self.in_target(["apt-get", "update", "-q"], check=False)
 
+        # The disk is already written: a failed download must not stop the
+        # install before the boot loader. Each part that fails becomes a note.
         if opts.backports_kernel:
             self.sub_progress(0.2, "Installing the backports kernel")
-            self.in_target(["apt-get", "install", "-y", "-q", "-t", "trixie-backports", "linux-image-amd64"])
+            self.optional(
+                "the backports kernel",
+                lambda: self.in_target(
+                    ["apt-get", "install", "-y", "-q", "-t", "trixie-backports", "linux-image-amd64"]
+                ),
+            )
         if nvidia:
             self.sub_progress(0.4, "Installing the NVIDIA driver")
-            self.install_nvidia()
+            self.optional("the NVIDIA driver", self.install_nvidia)
         if wanted:
             self.sub_progress(0.6, "Installing apps")
-            self.in_target(["apt-get", "install", "-y", "-q", "--no-install-recommends", *wanted])
+            self.optional(
+                "the browser and apps",
+                lambda: self.in_target(
+                    ["apt-get", "install", "-y", "-q", "--no-install-recommends", *wanted]
+                ),
+            )
+
+    def optional(self, what: str, action) -> None:
+        try:
+            action()
+        except CommandError as exc:
+            self.r.log(f"{what} could not be installed: {exc}")
+            # Leave the package database consistent for the steps that follow.
+            self.in_target(["dpkg", "--configure", "-a"], check=False)
+            self.notes.append(
+                f"{what[0].upper()}{what[1:]} could not be installed (see the install log). "
+                "Try again later with 'klevix update' or the software centre."
+            )
 
     def add_brave_repository(self) -> None:
         keyring = self.t("/usr/share/keyrings/brave-browser-archive-keyring.gpg")
@@ -399,10 +432,13 @@ class Installer:
         self.r.write(self.t("/etc/apt/sources.list.d/brave-browser.sources"), catalog.BRAVE_SOURCE)
 
     def install_nvidia(self) -> None:
-        kernel_headers = "linux-headers-amd64"
-        self.in_target(
-            ["apt-get", "install", "-y", "-q", kernel_headers, "nvidia-driver", "firmware-misc-nonfree"]
-        )
+        # DKMS builds the module for every installed kernel: the headers must
+        # come from the same suite as the kernel (backports when chosen).
+        headers = ["apt-get", "install", "-y", "-q", "linux-headers-amd64"]
+        if self.cfg.options.backports_kernel:
+            headers[4:4] = ["-t", "trixie-backports"]
+        self.in_target(headers)
+        self.in_target(["apt-get", "install", "-y", "-q", "nvidia-driver", "firmware-misc-nonfree"])
         if not self.machine.secure_boot:
             return
         # DKMS signs the NVIDIA modules with its own key; the firmware only
@@ -417,7 +453,9 @@ class Installer:
         hash_file = "/root/.klevix-mok-hash"
         # SHA-512 crypt, the format of `mokutil --generate-hash`; the password
         # goes over stdin so it never shows in a process list or the log.
-        crypted = self.in_target(["openssl", "passwd", "-6", "-stdin"], input=password + "\n").strip()
+        crypted = self.in_target(
+            ["openssl", "passwd", "-6", "-stdin"], input=password + "\n", quiet=True
+        ).strip()  # quiet: the hash stays out of the log
         self.r.write(self.t(hash_file), crypted + "\n", 0o600)
         self.in_target(["mokutil", "--import", pub, "--hash-file", hash_file])
         self.r.run(["rm", "-f", self.t(hash_file)])
@@ -443,11 +481,33 @@ class Installer:
         self.in_target(["update-grub"])
 
     def label_efi_entry(self) -> None:
-        out = self.in_target(["efibootmgr"], check=False)
-        for num in re.findall(r"^Boot([0-9A-Fa-f]{4})\*?\s+debian\b", out, re.MULTILINE):
+        """Replace grub-install's "debian" firmware entry with one labelled Klevix.
+
+        Only entries for this ESP, or for partitions that no longer exist (an
+        earlier install on the erased disk), are removed: another Debian or
+        Klevix on a second disk keeps its entry.
+        """
+        esp_number = next(p.number for p in self.plan.partitions if p.role == "esp")
+        esp_partuuid = (
+            self.r.run(["blkid", "-s", "PARTUUID", "-o", "value", self.plan.path_of("esp")], check=False)
+            .strip()
+            .lower()
+        )
+        present = {
+            line.strip().lower()
+            for line in self.r.run(["lsblk", "-nro", "PARTUUID"], check=False).splitlines()
+            if line.strip()
+        }
+        out = self.in_target(["efibootmgr", "--verbose"], check=False)
+        for match in re.finditer(r"^Boot([0-9A-Fa-f]{4})\*?\s+(?:debian|Klevix)\b(.*)$", out, re.MULTILINE):
+            num, rest = match.group(1), match.group(2).lower()
+            found = re.search(r"hd\([^,]*,gpt,([0-9a-f-]{36})", rest)
+            partuuid = found.group(1) if found else ""
+            if partuuid and partuuid != esp_partuuid and partuuid in present:
+                continue  # an install on another partition or disk
             self.in_target(["efibootmgr", "--quiet", "--delete-bootnum", "--bootnum", num], check=False)
         self.in_target(
-            ["efibootmgr", "--quiet", "--create", "--disk", self.plan.disk, "--part", "2",
+            ["efibootmgr", "--quiet", "--create", "--disk", self.plan.disk, "--part", str(esp_number),
              "--label", "Klevix", "--loader", "\\EFI\\debian\\shimx64.efi"],
             check=False,
         )  # fmt: skip
@@ -461,6 +521,11 @@ class Installer:
 
     def finish(self) -> None:
         # NetworkManager rewrites /etc/resolv.conf on first boot.
+        # Do the one-time work systemd would otherwise do on the first boot
+        # (ldconfig.service and systemd-update-done run when /usr is newer
+        # than the .updated stamps): the first start is as fast as the rest.
+        self.in_target(["ldconfig"], check=False)
+        self.r.run(["touch", self.t("/etc/.updated"), self.t("/var/.updated")], check=False)
         if self.log_file:
             self.r.run(["cp", self.log_file, self.t(f"{STATE_DIR}/install.log")], check=False)
             self.r.run(["chmod", "600", self.t(f"{STATE_DIR}/install.log")], check=False)
@@ -468,8 +533,29 @@ class Installer:
         self.cleanup()
 
     def cleanup(self) -> None:
-        """Unmount everything under the target and close the LUKS volume (idempotent)."""
-        self.r.run(["swapoff", "-a"], check=False)
-        self.r.run(["umount", "--recursive", "--lazy", self.target], check=False)
-        self.r.run(["umount", "--lazy", "/run/klevix/btrfs-top"], check=False)
-        self.r.run(["cryptsetup", "close", self.plan.luks_name], check=False)
+        """Unmount everything under the target and close the LUKS volume (idempotent).
+
+        Unmounting takes a moment to release the devices (udev, the kernel's
+        writeback), so each step is retried quietly before falling back.
+        """
+        self.r.run(["swapoff", "-a"], check=False, quiet=True)
+        self.r.run(["udevadm", "settle"], check=False, quiet=True)
+        for path in (self.target, "/run/klevix/btrfs-top"):
+            if not self.retry(["umount", "--recursive", path], ignore=("not mounted", "no mount point")):
+                self.r.run(["umount", "--recursive", "--lazy", path], check=False, quiet=True)
+        mapped = Path(f"/dev/mapper/{self.plan.luks_name}").exists() or self.r.dry_run
+        if mapped and not self.retry(["cryptsetup", "close", self.plan.luks_name]):
+            self.r.log(f"{self.plan.luks_name} is still in use; it is closed when the computer restarts.")
+
+    def retry(self, cmd: list[str], attempts: int = 10, ignore: tuple[str, ...] = ()) -> bool:
+        """Run cmd until it succeeds; True on success (or when the output says there is nothing to do)."""
+        for attempt in range(attempts):
+            try:
+                self.r.run(cmd, quiet=True)
+                return True
+            except CommandError as exc:
+                if any(text in exc.output for text in ignore):
+                    return True
+                if attempt + 1 < attempts:
+                    time.sleep(0.5)
+        return False

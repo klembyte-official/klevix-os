@@ -4,6 +4,10 @@
 %:
 	dh $@
 
+# The timer is enabled; the service only runs from the timer.
+override_dh_installsystemd:
+	dh_installsystemd --name=klevix-update-check
+
 override_dh_fixperms:
 	dh_fixperms
 	chmod 0755 debian/klevix-cli/usr/bin/klevix

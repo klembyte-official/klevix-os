@@ -17,6 +17,7 @@ RUN apt-get update \
       build-essential \
       ca-certificates \
       cpio \
+      curl \
       debhelper \
       debootstrap \
       devscripts \
@@ -24,7 +25,10 @@ RUN apt-get update \
       dpkg-dev \
       fakeroot \
       file \
+      fontconfig \
+      fonts-inter \
       gh \
+      librsvg2-bin \
       git \
       gnupg \
       grub-efi-amd64-bin \

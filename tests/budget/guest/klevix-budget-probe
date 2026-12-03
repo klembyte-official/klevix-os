@@ -59,7 +59,24 @@ procs=$(ps -eo rss=,comm= --sort=-rss | head -n 25 |
 lite=false
 [ -e /etc/klevix/lite ] && lite=true
 
-printf 'KLEVIX-BUDGET-RESULT {"mem_total_kb":%s,"mem_available_kb":%s,"desktop_start_s":%s,"systemd_analyze":"%s","lite":%s,"kernel":"%s","services":%s,"processes":%s}\n' \
-    "$total_kb" "$avail_kb" "$desktop_s" "${analyze//\"/}" "$lite" "$(uname -r)" "$services" "$procs" >"$serial"
+# Errors from the Klevix desktop widgets (QML), as a JSON list of strings.
+qml_errors=$(journalctl -b --no-pager -o cat 2>/dev/null |
+    grep -E "org\.klevix\.[a-z]+" | grep -iE "error|is not a type|not installed|unavailable|undefined" |
+    head -n 20 | python3 -c 'import json, sys; print(json.dumps([l.strip()[:300] for l in sys.stdin]))')
+
+# The slowest units of this boot, for the CI log.
+systemd-analyze blame --no-pager 2>/dev/null | head -n 12 | while read -r line; do
+    printf 'KLEVIX-BUDGET-INFO blame: %s\n' "$line"
+done >"$serial"
+systemd-analyze critical-chain --no-pager graphical.target 2>/dev/null | tail -n +3 | head -n 15 | while read -r line; do
+    printf 'KLEVIX-BUDGET-INFO chain: %s\n' "$line"
+done >"$serial"
+
+# Programs that crashed during this boot (a crash handler costs memory too).
+crashed=$(coredumpctl --no-pager --no-legend list 2>/dev/null | awk '{ print $NF }' | sort -u | tr '\n' ' ')
+printf 'KLEVIX-BUDGET-INFO crashed: %s\n' "${crashed:-none}" >"$serial"
+
+printf 'KLEVIX-BUDGET-RESULT {"mem_total_kb":%s,"mem_available_kb":%s,"desktop_start_s":%s,"systemd_analyze":"%s","lite":%s,"kernel":"%s","services":%s,"processes":%s,"qml_errors":%s}\n' \
+    "$total_kb" "$avail_kb" "$desktop_s" "${analyze//\"/}" "$lite" "$(uname -r)" "$services" "$procs" "$qml_errors" >"$serial"
 
 systemctl poweroff

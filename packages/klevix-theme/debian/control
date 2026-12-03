@@ -1,0 +1,17 @@
+Source: klevix-theme
+Section: x11
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-theme
+Architecture: all
+Depends: ${misc:Depends}, klevix-icons, fonts-inter, breeze, breeze-cursor-theme, sddm, plasma-workspace, layer-shell-qt
+Description: The Klevix desktop look
+ Colour schemes (dark by default, Spark Orange accent), the Klevix
+ look-and-feel with a centred, floating taskbar, the wallpaper, login and
+ lock screen, Windows-familiar shortcuts, notification and power defaults,
+ and lite mode.

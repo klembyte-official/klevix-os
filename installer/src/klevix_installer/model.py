@@ -148,23 +148,21 @@ class InstallConfig:
 def validate_account(account: Account) -> None:
     if not USERNAME_RE.match(account.username):
         raise ConfigError(
-            "User names start with a lowercase letter and use only lowercase letters, digits, - and _."
+            "User name: start with a lowercase letter and use only lowercase letters, digits, - and _."
         )
     if account.username in RESERVED_USERS:
-        raise ConfigError(f"'{account.username}' is reserved by the system. Choose another user name.")
+        raise ConfigError(f"User name: '{account.username}' is reserved by the system. Choose another one.")
     if not account.password and not account.password_hash:
-        raise ConfigError("Choose a password.")
+        raise ConfigError("Password: choose a password.")
     if account.password and len(account.password) < 6:
-        raise ConfigError("Use a password of at least 6 characters.")
+        raise ConfigError("Password: use at least 6 characters.")
     if not HOSTNAME_RE.match(account.hostname):
-        raise ConfigError(
-            "A computer name uses lowercase letters, digits and -, and is at most 63 characters."
-        )
+        raise ConfigError("Computer name: use lowercase letters, digits and -, at most 63 characters.")
 
 
 def validate_passphrase(passphrase: str) -> None:
     if len(passphrase) < 8:
-        raise ConfigError("Use an encryption passphrase of at least 8 characters.")
+        raise ConfigError("Passphrase: use at least 8 characters.")
 
 
 def validate_network(network: Network) -> None:
@@ -175,23 +173,36 @@ def validate_network(network: Network) -> None:
         try:
             iface = ipaddress.ip_interface(s.address)
         except ValueError:
-            raise ConfigError("Enter the address with its prefix, for example 192.168.1.50/24.") from None
+            raise ConfigError("Address: enter it with its prefix, for example 192.168.1.50/24.") from None
         if iface.network.prefixlen == iface.max_prefixlen:
-            raise ConfigError("Add the network prefix to the address, for example /24.")
+            raise ConfigError("Address: add the network prefix, for example /24.")
+        net = iface.network
+        if iface.version == 4 and net.prefixlen <= 30:
+            if iface.ip == net.network_address:
+                raise ConfigError(
+                    f"Address: {iface.ip} is the network address of {net}. "
+                    f"Use one from {net.network_address + 1} to {net.broadcast_address - 1}."
+                )
+            if iface.ip == net.broadcast_address:
+                raise ConfigError(f"Address: {iface.ip} is the broadcast address of {net}. Use another one.")
         if s.gateway:
             try:
                 gateway = ipaddress.ip_address(s.gateway)
             except ValueError:
-                raise ConfigError(f"'{s.gateway}' is not a valid gateway address.") from None
+                raise ConfigError(f"Gateway: '{s.gateway}' is not a valid address.") from None
             if gateway not in iface.network:
-                raise ConfigError("The gateway must be in the same network as the address.")
+                raise ConfigError("Gateway: it must be in the same network as the address.")
+            if gateway == iface.ip:
+                raise ConfigError(
+                    "Address: it is the same as the gateway. Each computer needs its own address."
+                )
         for server in s.dns:
             try:
                 ipaddress.ip_address(server)
             except ValueError:
-                raise ConfigError(f"'{server}' is not a valid DNS server address.") from None
+                raise ConfigError(f"DNS servers: '{server}' is not a valid address.") from None
     if network.wifi is not None and not network.wifi.ssid:
-        raise ConfigError("Enter the name (SSID) of the wifi network.")
+        raise ConfigError("Wifi: choose or enter the network name.")
 
 
 # --- Autoinstall YAML -----------------------------------------------------------------
@@ -235,7 +246,10 @@ def from_autoinstall(data: dict[str, Any]) -> tuple[InstallConfig, bool]:
     cfg = InstallConfig()
     cfg.locale = str(data.get("locale", cfg.locale))
     kb = _section(data, "keyboard")
-    cfg.keyboard = Keyboard(layout=str(kb.get("layout", "us")), variant=str(kb.get("variant", "intl") or ""))
+    layout = str(kb.get("layout", "us"))
+    # "intl" is a variant of the US layout only; other layouts default to none.
+    default_variant = "intl" if layout == "us" else ""
+    cfg.keyboard = Keyboard(layout=layout, variant=str(kb.get("variant", default_variant) or ""))
     cfg.timezone = str(data.get("timezone", cfg.timezone))
 
     net = _section(data, "network")

@@ -84,22 +84,33 @@ BRAVE_SOURCE = (
 )
 
 
+REGIONS = (
+    "Africa",
+    "America",
+    "Antarctica",
+    "Arctic",
+    "Asia",
+    "Atlantic",
+    "Australia",
+    "Europe",
+    "Indian",
+    "Pacific",
+)
+
+
 def timezones(root: Path = Path("/usr/share/zoneinfo")) -> list[str]:
-    """Region/City zones from the tz database (falls back to a short list)."""
-    zone_tab = root / "tzdata.zi"
-    names: set[str] = set()
-    tab = root / "zone1970.tab"
-    if tab.exists():
-        for line in tab.read_text().splitlines():
-            if line and not line.startswith("#"):
-                names.add(line.split("\t")[2])
-    elif zone_tab.exists():
-        for line in zone_tab.read_text().splitlines():
-            if line.startswith("Z "):
-                names.add(line.split()[1])
-    if not names:
-        names = {tz for _, _, tz in LANGUAGES}
-    names.add("Etc/UTC")
+    """Every Region/City zone, aliases included (Europe/Amsterdam is an alias of
+    Europe/Brussels in the tz database, but people look for their own city)."""
+    names = {"Etc/UTC"}
+    for region in REGIONS:
+        base = root / region
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if path.is_file():
+                names.add(path.relative_to(root).as_posix())
+    if len(names) == 1:
+        names |= {tz for _, _, tz in LANGUAGES}
     return sorted(names)
 
 

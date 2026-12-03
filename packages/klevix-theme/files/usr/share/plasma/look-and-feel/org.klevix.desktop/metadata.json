@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Klembyte", "Email": "hello@klembyte.com" }],
+        "Category": "",
+        "Description": "The Klevix desktop: dark, Spark Orange accent, centred taskbar",
+        "Id": "org.klevix.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Klevix",
+        "Version": "1.0",
+        "Website": "https://klevix.klembyte.com"
+    },
+    "X-Plasma-APIVersion": "2"
+}

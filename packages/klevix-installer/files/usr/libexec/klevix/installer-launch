@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Klembyte
 #
-# Runs the installer on tty1 of the ISO (klevix-installer.service).
+# Runs the installer on tty1 of the ISO (klevix-installer.service):
+#   1. an unattended autoinstall file, if there is one, runs without screens;
+#   2. otherwise the graphical installer, full screen under the cage kiosk
+#      compositor (no desktop);
+#   3. the text installer when there is no usable display ("safe graphics",
+#      klevix.text on the kernel command line, or cage fails).
 
 # shellcheck source=/dev/null
 . /usr/lib/os-release
@@ -14,17 +19,68 @@ fi
 export PYTHONPATH=/usr/lib/klevix-installer
 export PYTHONDONTWRITEBYTECODE=1
 export TERM="${TERM:-linux}"
+installer() { python3 -m klevix_installer "$@"; }
+
+installer --unattended-only
+status=$?
+case $status in
+    0) exit 0 ;; # installed; the machine restarts or powers off
+    10) ;;       # no unattended autoinstall file: the interactive installer
+    *)
+        # Never start over by itself: that would erase the disk again.
+        printf '\nThe unattended install failed (exit status %s). Log: /var/log/klevix-installer.log\n' "$status"
+        printf 'Press Enter for a shell.\n'
+        read -r _
+        exec /bin/bash --login
+        ;;
+esac
+
+graphics=yes
+case " $(cat /proc/cmdline) " in
+    *" nomodeset "* | *" klevix.text "*) graphics=no ;;
+esac
+ls /dev/dri/card* >/dev/null 2>&1 || graphics=no
+
+if [ "$graphics" = yes ]; then
+    printf '\033[2J\033[H'
+    export QT_QPA_PLATFORM=wayland
+    export QT_QUICK_CONTROLS_STYLE=Basic
+    export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    export KLEVIX_GUI_RELAUNCH=1
+    export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl
+    state=/run/klevix/gui-state.json
+    rm -f "$state"
+    resume=""
+    while :; do
+        # -d: no window decorations, -s: allow switching to a text console.
+        # shellcheck disable=SC2086
+        cage -d -s -- python3 -m klevix_installer --gui $resume 2>>/var/log/klevix-installer-gui.log
+        status=$?
+        # 20: a keyboard layout was chosen; cage cannot switch keymaps while
+        # running, so the window starts again with it, on the next page.
+        if [ "$status" -ne 20 ] || [ ! -f "$state" ]; then
+            break
+        fi
+        XKB_DEFAULT_LAYOUT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["layout"])' "$state")
+        XKB_DEFAULT_VARIANT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["variant"])' "$state")
+        export XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
+        resume="--resume $state"
+    done
+    [ "$status" -eq 0 ] && exit 0
+    echo "The graphical installer could not start; using the text installer." >&2
+    sleep 2
+fi
 
 if [ "$TERM" = linux ]; then
     # 16-colour console: show the Klevix colours in place of the VGA ones the
-    # installer's console theme uses.
+    # text installer's console theme uses.
     export TEXTUAL_COLOR_SYSTEM=standard
     python3 -c 'from klevix_installer.ui.theme import console_palette; print(console_palette(), end="")'
     setfont /usr/share/consolefonts/Uni2-Terminus16.psf.gz 2>/dev/null || true
     printf '\033[2J\033[H'
 fi
 
-python3 -m klevix_installer
+installer
 status=$?
 
 # The installer only exits after a failure or when asked to restart; offer a

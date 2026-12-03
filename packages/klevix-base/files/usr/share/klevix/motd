@@ -1,0 +1,9 @@
+
+Welcome to Klevix.
+
+  klevix update     update the system (a snapshot is taken first)
+  klevix rollback   list snapshots and go back to one
+  klevix doctor     a short system report for bug reports
+
+  Help: https://klevix.klembyte.com/docs
+

@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+
+# Thousands of icon symlinks; nothing to strip or compress.
+override_dh_compress:
+override_dh_strip_nondeterminism:

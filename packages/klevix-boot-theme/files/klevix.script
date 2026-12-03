@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Klevix boot splash: the Spark loader (40 frames, 25 fps) on Night, a
+# passphrase prompt for the encrypted disk, and boot messages.
+
+Window.SetBackgroundTopColor(0.043, 0.059, 0.102);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.102);
+
+frame_count = 40;
+for (i = 0; i < frame_count; i++)
+  frames[i] = Image("frame-" + i + ".png");
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+centre_x = Window.GetX() + screen_w / 2;
+centre_y = Window.GetY() + screen_h / 2;
+
+logo = Sprite();
+logo.SetX(centre_x - frames[0].GetWidth() / 2);
+logo.SetY(centre_y - frames[0].GetHeight() / 2);
+
+tick = 0;
+fun refresh_callback ()
+{
+  # Plymouth refreshes at 50 Hz; one frame every 2 ticks = 25 fps.
+  logo.SetImage(frames[Math.Int(tick / 2) % frame_count]);
+  tick++;
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# --- Passphrase prompt (LUKS) -------------------------------------------------
+
+font = "Inter 13";
+mist_r = 0.96; mist_g = 0.97; mist_b = 0.98;
+muted_r = 0.60; muted_g = 0.64; muted_b = 0.71;
+
+prompt_sprite = Sprite();
+bullets_sprite = Sprite();
+hint_sprite = Sprite();
+field = Image("field.png");
+field_sprite = Sprite();
+
+fun hide_prompt ()
+{
+  prompt_sprite.SetOpacity(0);
+  bullets_sprite.SetOpacity(0);
+  hint_sprite.SetOpacity(0);
+  field_sprite.SetOpacity(0);
+}
+hide_prompt();
+
+fun password_callback (prompt, bullets)
+{
+  top = centre_y + frames[0].GetHeight() / 2 + 32;
+
+  text = "Enter the passphrase to unlock this computer";
+  label = Image.Text(text, mist_r, mist_g, mist_b, 1, font);
+  prompt_sprite.SetImage(label);
+  prompt_sprite.SetPosition(centre_x - label.GetWidth() / 2, top, 10);
+  prompt_sprite.SetOpacity(1);
+
+  field_sprite.SetImage(field);
+  field_sprite.SetPosition(centre_x - field.GetWidth() / 2, top + label.GetHeight() + 16, 10);
+  field_sprite.SetOpacity(1);
+
+  dots = "";
+  for (i = 0; i < bullets && i < 32; i++)
+    dots += "•";
+  if (dots == "")
+    dots = " ";
+  dots_image = Image.Text(dots, mist_r, mist_g, mist_b, 1, "Inter 16");
+  bullets_sprite.SetImage(dots_image);
+  bullets_sprite.SetPosition(centre_x - dots_image.GetWidth() / 2,
+                             top + label.GetHeight() + 16 + (field.GetHeight() - dots_image.GetHeight()) / 2, 11);
+  bullets_sprite.SetOpacity(1);
+}
+Plymouth.SetDisplayPasswordFunction(password_callback);
+
+fun normal_callback ()
+{
+  hide_prompt();
+}
+Plymouth.SetDisplayNormalFunction(normal_callback);
+
+# --- Messages (for example "fsck" or a wrong passphrase) -------------------------
+
+message_sprite = Sprite();
+fun message_callback (text)
+{
+  message = Image.Text(text, muted_r, muted_g, muted_b, 1, font);
+  message_sprite.SetImage(message);
+  message_sprite.SetPosition(centre_x - message.GetWidth() / 2, Window.GetY() + screen_h - 64, 10);
+}
+Plymouth.SetMessageFunction(message_callback);

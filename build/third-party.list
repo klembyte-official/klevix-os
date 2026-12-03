@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Third-party packages served from the Klevix apt repository. Each is pinned
+# by its download address and SHA256; a changed file fails the build.
+# Licences: THIRD_PARTY.md.
+#
+# <file name> <url> <sha256>
+wezterm_20240203-110809-5046fc22_amd64.deb https://github.com/wezterm/wezterm/releases/download/20240203-110809-5046fc22/wezterm-20240203-110809-5046fc22.Debian12.deb d3a5c97093fbc0a87e8f9616e44efc4c9503cfc495fd1cfe4ffeff88578d15f8

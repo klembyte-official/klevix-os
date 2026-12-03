@@ -41,3 +41,13 @@ Real-hardware runs are recorded by hand in `docs/measurements.md`.
 | Service | Why it runs at idle | Memory |
 | --- | --- | --- |
 | (filled in by phase 3) | | |
+
+## Off by default
+
+These Plasma helpers do not run unless switched on, to save memory:
+
+| Helper | What it does | Switch on |
+| --- | --- | --- |
+| xembedsniproxy | tray icons of old X11 programs (XEmbed) | `sudo touch /etc/klevix/legacy-tray-icons`, then sign in again |
+| gmenudbusmenuproxy | app menus for the Global Menu widget | `sudo touch /etc/klevix/global-menu`, then sign in again |
+| Baloo content indexing | searching inside files (file names are indexed) | System Settings > Search |

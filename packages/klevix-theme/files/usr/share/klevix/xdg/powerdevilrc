@@ -1,0 +1,18 @@
+# Desktop defaults: never sleep on its own, the power button shuts down.
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
+PowerButtonAction=8
+LidAction=1
+
+[AC][Display]
+TurnOffDisplayIdleTimeoutSec=1800
+DimDisplayIdleTimeoutSec=-1
+
+[Battery][SuspendAndShutdown]
+AutoSuspendAction=0
+PowerButtonAction=8
+LidAction=1
+
+[LowBattery][SuspendAndShutdown]
+AutoSuspendAction=0
+PowerButtonAction=8

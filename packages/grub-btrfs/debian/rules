@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+DEST := $(CURDIR)/debian/grub-btrfs
+
+%:
+	dh $@
+
+override_dh_auto_build:
+
+override_dh_auto_install:
+	$(MAKE) -C upstream install DESTDIR=$(DEST) PREFIX=/usr SYSTEMD=false OPENRC=false INITCPIO=false \
+		INSTALL_DOCS=true BOOT_DIR_DEBIAN=/boot/grub >/dev/null
+	rm -rf $(DEST)/usr/share/licenses
+	# Klevix settings: our own submenu name, Debian's grub-mkconfig paths.
+	sed -i \
+		-e 's|^#GRUB_BTRFS_SUBMENUNAME=.*|GRUB_BTRFS_SUBMENUNAME="Klevix snapshots"|' \
+		-e 's|^#GRUB_BTRFS_LIMIT=.*|GRUB_BTRFS_LIMIT="20"|' \
+		-e 's|^#GRUB_BTRFS_SHOW_SNAPSHOTS_FOUND=.*|GRUB_BTRFS_SHOW_SNAPSHOTS_FOUND="false"|' \
+		-e 's|^#GRUB_BTRFS_MKCONFIG=.*|GRUB_BTRFS_MKCONFIG=/usr/sbin/grub-mkconfig|' \
+		-e 's|^#GRUB_BTRFS_SCRIPT_CHECK=.*|GRUB_BTRFS_SCRIPT_CHECK=grub-script-check|' \
+		-e 's|^#GRUB_BTRFS_MKCONFIG_LIB=.*|GRUB_BTRFS_MKCONFIG_LIB=/usr/share/grub/grub-mkconfig_lib|' \
+		$(DEST)/etc/default/grub-btrfs/config
+
+override_dh_auto_clean:

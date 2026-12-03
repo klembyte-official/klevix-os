@@ -37,6 +37,24 @@ for deb in "$debs"/*.deb; do
     cp -f "$deb" "$dir/"
 done
 
+# Keep only the newest KLEVIX_POOL_KEEP versions of each package (0: all).
+keep=${KLEVIX_POOL_KEEP:-0}
+if [ "$keep" -gt 0 ]; then
+    declare -A versions=()
+    while IFS= read -r -d '' deb; do
+        name=$(dpkg-deb -f "$deb" Package)
+        versions[$name]+="$(dpkg-deb -f "$deb" Version) $deb"$'\n'
+    done < <(find "$repo/pool" -name '*.deb' -print0)
+    for name in "${!versions[@]}"; do
+        # Debian version order (sort -V is close enough for Klevix versions).
+        printf '%s' "${versions[$name]}" | sort -V -r -k1,1 | tail -n +"$((keep + 1))" |
+            while read -r _ old; do
+                log "Removing $(basename "$old") from the pool"
+                rm -f "$old"
+            done
+    done
+fi
+
 cd "$repo"
 apt-ftparchive packages "pool/$component" >"dists/$suite/$component/binary-amd64/Packages"
 xz -9 -k -f "dists/$suite/$component/binary-amd64/Packages"

@@ -7,4 +7,16 @@ files/etc/ssh/sshd_config.d/10-klevix.conf etc/ssh/sshd_config.d/
 files/etc/default/grub.d/10-klevix.cfg etc/default/grub.d/
 files/etc/skel/.zshrc etc/skel/
 files/usr/share/klevix/version usr/share/klevix/
+files/usr/share/klevix/motd usr/share/klevix/
 files/usr/share/klevix/zsh/klevix.zsh usr/share/klevix/zsh/
+files/usr/lib/sysctl.d/60-klevix.conf usr/lib/sysctl.d/
+files/usr/lib/udev/rules.d/60-klevix-io-scheduler.rules usr/lib/udev/rules.d/
+files/usr/lib/systemd/journald.conf.d/60-klevix.conf usr/lib/systemd/journald.conf.d/
+files/usr/share/initramfs-tools/hooks/klevix-snapshot-overlay usr/share/initramfs-tools/hooks/
+files/usr/share/initramfs-tools/scripts/local-bottom/klevix-snapshot-overlay usr/share/initramfs-tools/scripts/local-bottom/
+files/etc/apt/apt.conf.d/90klevix-snapshot-menu etc/apt/apt.conf.d/
+files/usr/share/klevix/branding/* usr/share/klevix/branding/
+files/usr/share/fonts/klevix/* usr/share/fonts/klevix/
+files/etc/apt/apt.conf.d/60klevix-recommends etc/apt/apt.conf.d/
+files/usr/libexec/klevix/sync-efi-boot usr/libexec/klevix/
+files/etc/apt/apt.conf.d/91klevix-efi-boot etc/apt/apt.conf.d/

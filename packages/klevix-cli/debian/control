@@ -1,0 +1,16 @@
+Source: klevix-cli
+Section: admin
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://klevix.klembyte.com
+Rules-Requires-Root: no
+
+Package: klevix-cli
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.11), snapper, btrfs-progs, sudo, pciutils, mokutil
+Description: The klevix command
+ Keep Klevix up to date and healthy from a terminal: klevix update (with a
+ snapshot first), klevix rollback, klevix install, klevix doctor. Klevix Center
+ uses the same commands through their JSON output.

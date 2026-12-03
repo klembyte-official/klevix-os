@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+"""klevix: update, roll back and check a Klevix system."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from . import doctor, snapshots
+from .common import (
+    EXIT_CONFIRM,
+    EXIT_FAILED,
+    EXIT_NOTHING,
+    EXIT_OK,
+    Failure,
+    Output,
+    capture,
+    confirm,
+    os_release,
+    require_root,
+    run,
+)
+
+APT_ENV = {"DEBIAN_FRONTEND": "noninteractive"}
+APT_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def cmd_version(args, out: Output) -> int:
+    rel = os_release()
+    name = f"{rel.get('NAME', 'Klevix')} {rel.get('VERSION_ID', '')} {rel.get('KLEVIX_CODENAME', '')}".split()
+    out.event(
+        "version",
+        f"{' '.join(name)} ({rel.get('BUILD_ID', '')})",
+        version=rel.get("VERSION", ""),
+        codename=rel.get("KLEVIX_CODENAME", ""),
+        build=rel.get("BUILD_ID", ""),
+    )
+    return EXIT_OK
+
+
+def cmd_update(args, out: Output) -> int:
+    require_root(sys.argv[1:])
+    pre = None
+    if snapshots.available():
+        out.step("Taking a snapshot of the system")
+        pre = snapshots.create("klevix update", kind="pre")
+        out.event(
+            "snapshot", f"Snapshot {pre} taken. Undo this update with: klevix rollback {pre}", number=pre
+        )
+    else:
+        out.event("warning", "Snapshots are not set up on this system; updating without one.")
+
+    out.step("Finishing any interrupted package changes")
+    run(["dpkg", "--configure", "-a"], env=APT_ENV)
+    out.step("Checking for updates")
+    run(["apt-get", "update", "-q"], env=APT_ENV, check=False)
+    pending = capture(["apt-get", "-s", "-q", "full-upgrade"]).count("\nInst ")
+    out.event("pending", f"{pending} package update(s)", count=pending)
+    if pending:
+        out.step("Installing updates")
+        run(["apt-get", "full-upgrade", "-y", "-q", *APT_OPTS], env=APT_ENV)
+        run(["apt-get", "autoremove", "--purge", "-y", "-q"], env=APT_ENV)
+    if shutil.which("flatpak"):
+        out.step("Updating apps (Flatpak)")
+        run(["flatpak", "update", "--noninteractive", "--system"], check=False)
+    if pre is not None:
+        snapshots.create("klevix update", kind="post", pre_number=pre)
+
+    if Path("/run/reboot-required").exists():
+        out.event(
+            "restart", "Restart when it suits you to use the new kernel or system libraries.", needed=True
+        )
+    out.event("done", "Klevix is up to date.")
+    return EXIT_OK
+
+
+def cmd_rollback(args, out: Output) -> int:
+    if not snapshots.available():
+        raise Failure("snapshots are not set up on this system")
+    if args.number is None:
+        snaps = snapshots.list_snapshots()
+        if out.json:
+            for s in snaps:
+                out.event("snapshot", number=s.number, type=s.kind, date=s.date, description=s.description)
+            return EXIT_OK
+        if not snaps:
+            print("No snapshots yet. 'klevix update' takes one before every update.")
+            return EXIT_NOTHING
+        print(f"{'#':>4}  {'Date':<26} {'Type':<7} Description")
+        for s in snaps:
+            print(f"{s.number:>4}  {s.date:<26} {s.kind:<7} {s.description}")
+        print(
+            "\nRoll back with: klevix rollback <number>   (the 'pre' snapshot is the state before an update)"
+        )
+        return EXIT_OK
+
+    require_root(sys.argv[1:])
+    question = (
+        f"Make snapshot {args.number} the system from the next start? Your files in /home are not changed; "
+        "the current system is kept so you can undo this."
+    )
+    if not confirm(out, question, args.yes):
+        return EXIT_CONFIRM
+    kept = snapshots.rollback(args.number)
+    out.event(
+        "done",
+        f"Done. Restart to use snapshot {args.number}. The previous system is kept as {kept}.",
+        kept=kept,
+        restart=True,
+    )
+    return EXIT_OK
+
+
+def cmd_install(args, out: Output) -> int:
+    require_root(sys.argv[1:])
+    name = args.name
+    apt_candidate = capture(["apt-cache", "policy", name])
+    has_apt = "Candidate:" in apt_candidate and "Candidate: (none)" not in apt_candidate
+    is_flatpak_id = name.count(".") >= 2
+    if has_apt and not is_flatpak_id:
+        source = "apt"
+    elif shutil.which("flatpak"):
+        source = "flatpak"
+    else:
+        raise Failure(f"no package called '{name}' (Flatpak apps need the desktop, which arrives later)")
+
+    if not confirm(
+        out, f"Install {name} from {'Debian/Klevix' if source == 'apt' else 'Flathub'}?", args.yes
+    ):
+        return EXIT_CONFIRM
+    if snapshots.available():
+        number = snapshots.create(f"klevix install {name}")
+        out.event("snapshot", f"Snapshot {number} taken.", number=number)
+    if source == "apt":
+        run(["apt-get", "install", "-y", "-q", *APT_OPTS, name], env=APT_ENV)
+    else:
+        run(["flatpak", "install", "--noninteractive", "--system", "flathub", name])
+    out.event("done", f"{name} is installed.", source=source)
+    return EXIT_OK
+
+
+def cmd_doctor(args, out: Output) -> int:
+    report = doctor.collect()
+    if out.json:
+        out.event("doctor", **report)
+    else:
+        print(doctor.render(report))
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="klevix", description="Keep Klevix up to date and healthy.")
+    parser.add_argument("--json", action="store_true", help="machine-readable output (JSON lines)")
+    sub = parser.add_subparsers(dest="command", metavar="command")
+
+    sub.add_parser("version", help="show the Klevix version").set_defaults(func=cmd_version)
+    sub.add_parser("update", help="take a snapshot, then update the system and apps").set_defaults(
+        func=cmd_update
+    )
+    p = sub.add_parser("rollback", help="list snapshots, or go back to one")
+    p.add_argument("number", nargs="?", type=int, help="snapshot to go back to")
+    p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
+    p.set_defaults(func=cmd_rollback)
+    p = sub.add_parser("install", help="install an app (apt or Flatpak)")
+    p.add_argument("name")
+    p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
+    p.set_defaults(func=cmd_install)
+    sub.add_parser("doctor", help="a short system report to paste into a bug report").set_defaults(
+        func=cmd_doctor
+    )
+
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return EXIT_OK
+    out = Output(args.json)
+    try:
+        return args.func(args, out)
+    except Failure as exc:
+        out.error(str(exc))
+        return EXIT_FAILED
+    except KeyboardInterrupt:
+        out.error("stopped")
+        return EXIT_FAILED
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("LC_ALL", "C.UTF-8")
+    sys.exit(main())

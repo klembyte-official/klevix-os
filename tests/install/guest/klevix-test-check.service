@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# CI test machines only.
+[Unit]
+Description=Klevix CI install check (test machines only)
+After=multi-user.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/klevix-test-check
+StandardOutput=journal
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

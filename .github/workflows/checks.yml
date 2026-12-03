@@ -45,4 +45,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # The versions Debian trixie ships, which the installer runs with.
+      - run: pip install textual==2.1.2 pyyaml==6.0.2
       - run: make test

@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "qemu"))
 
 from budget import MARKER, evaluate, load_limits, parse_probe_line, render_markdown  # noqa: E402
-from vm import VMConfig, VMError, wait_for  # noqa: E402
+from vm import VM, VMConfig, VMError  # noqa: E402
 
 
 def main() -> int:
@@ -34,15 +34,26 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=600)
     parser.add_argument("--limits", type=Path, default=HERE / "budget.json")
     parser.add_argument("--out", type=Path, default=Path("out/test"))
+    parser.add_argument(
+        "--passphrase",
+        default="klevix-ci-passphrase",
+        help="disk passphrase of the test install (empty: the disk is not encrypted)",
+    )
     args = parser.parse_args()
 
     limits = load_limits(args.limits, args.profile)
+    args.out.mkdir(parents=True, exist_ok=True)
     cfg = VMConfig(firmware="uefi", memory_mb=args.memory, disks=[args.disk])
     try:
-        _, _, serial = wait_for(cfg, MARKER, args.timeout, log_copy=args.out / "budget.serial.log")
-        result = parse_probe_line(serial)
+        with VM(cfg, args.out / "budget.serial.log") as vm:
+            if args.passphrase:
+                # The test install encrypts the disk, like a default install.
+                vm.expect(r"(Please unlock disk|Enter passphrase for)", 300)
+                vm.send(args.passphrase + "\n")
+            vm.expect(MARKER + r".*\n", args.timeout)
+            result = parse_probe_line(vm.output)
     except (VMError, ValueError) as exc:
-        print(f"budget run failed: {exc}", file=sys.stderr)
+        print(f"budget run failed: {exc} (serial log: {args.out / 'budget.serial.log'})", file=sys.stderr)
         return 2
 
     checks = evaluate(result, limits, args.install_minutes)

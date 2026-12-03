@@ -15,6 +15,7 @@ not touched.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -69,8 +70,12 @@ def parse_list(output: str) -> list[Snapshot]:
 
 
 def list_snapshots() -> list[Snapshot]:
-    # Through snapperd (D-Bus activated): members of the sudo group may list without root.
-    return parse_list(capture(["snapper", "--jsonout", "-c", "root", "list"], check=True))
+    # Root reads the snapshots directly; other members of the sudo group go
+    # through snapperd (D-Bus activated), which checks ALLOW_GROUPS.
+    cmd = ["snapper", "--jsonout", "-c", "root", "list"]
+    if os.geteuid() == 0:
+        cmd.insert(1, "--no-dbus")
+    return parse_list(capture(cmd, check=True))
 
 
 def root_device() -> str:

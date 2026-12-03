@@ -77,8 +77,10 @@ def run(cmd: list[str], *, quiet: bool = False, check: bool = True, env: dict | 
 
 def capture(cmd: list[str], check: bool = False) -> str:
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        if check:
+            raise Failure(f"'{' '.join(cmd)}' failed: {exc}") from None
         return ""
     if check and proc.returncode != 0:
         raise Failure(f"'{' '.join(cmd)}' failed: {proc.stderr.strip()}")

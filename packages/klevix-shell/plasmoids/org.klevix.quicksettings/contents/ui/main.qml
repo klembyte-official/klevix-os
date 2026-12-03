@@ -125,6 +125,7 @@ PlasmoidItem {
             GridLayout {
                 Layout.fillWidth: true
                 columns: 3
+                uniformCellWidths: true
                 columnSpacing: Kirigami.Units.smallSpacing
                 rowSpacing: Kirigami.Units.smallSpacing
 

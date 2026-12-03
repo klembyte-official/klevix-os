@@ -182,14 +182,22 @@ jobs:
       - name: Unattended install with the budget probe
         id: install
         run: python3 tests/install/autoinstall_vm.py --iso out/iso/*.iso --disk "$RUNNER_TEMP/klevix-budget.qcow2" --budget-probe
+      # Screenshots of the desktop are taken after the measurement, in the same boot.
       - name: Measure the budget
-        run: python3 tests/budget/run_budget.py --disk "$RUNNER_TEMP/klevix-budget.qcow2" --install-minutes "${{ steps.install.outputs.minutes }}"
+        run: python3 tests/budget/run_budget.py --disk "$RUNNER_TEMP/klevix-budget.qcow2" --install-minutes "${{ steps.install.outputs.minutes }}" --screenshots out/test/screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: budget
           path: out/test/budget*
           retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: out/test/screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 30
 
   budget-pending:
     name: Performance budget

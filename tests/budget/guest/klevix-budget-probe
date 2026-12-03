@@ -8,7 +8,10 @@
 # Waits for the desktop (plasmashell of the auto-login user), lets the system
 # settle, then prints one line to the serial console:
 #   KLEVIX-BUDGET-RESULT {json}
-# and powers off.
+# Only after that (the measurement is done) it opens the desktop's main views
+# one by one as the session user and prints "KLEVIX-SHOT <name>" when each is
+# on screen; the host takes a screenshot through QEMU when it reads the line.
+# "KLEVIX-SHOTS-DONE" ends the series, then the machine powers off.
 
 set -u
 
@@ -78,5 +81,83 @@ printf 'KLEVIX-BUDGET-INFO crashed: %s\n' "${crashed:-none}" >"$serial"
 
 printf 'KLEVIX-BUDGET-RESULT {"mem_total_kb":%s,"mem_available_kb":%s,"desktop_start_s":%s,"systemd_analyze":"%s","lite":%s,"kernel":"%s","services":%s,"processes":%s,"qml_errors":%s}\n' \
     "$total_kb" "$avail_kb" "$desktop_s" "${analyze//\"/}" "$lite" "$(uname -r)" "$services" "$procs" "$qml_errors" >"$serial"
+
+# --- Screenshots: after the result, so they never change what was measured ---
+
+shot() {
+    printf 'KLEVIX-SHOT %s\n' "$1" >"$serial"
+    sleep 4 # the host takes the screenshot meanwhile
+}
+
+screenshots() {
+    local pid user var value
+    pid=$(desktop_pid) || return 0
+    user=$(stat -c %U "/proc/$pid")
+    # The session's environment, from plasmashell itself.
+    local session_env=()
+    for var in XDG_RUNTIME_DIR WAYLAND_DISPLAY DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_SESSION_TYPE \
+        XDG_CURRENT_DESKTOP XDG_CONFIG_DIRS XDG_DATA_DIRS KDE_FULL_SESSION KDE_SESSION_VERSION QT_QPA_PLATFORM; do
+        value=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n "s/^$var=//p" | head -n1)
+        [ -n "$value" ] && session_env+=("$var=$value")
+    done
+    as_user() { timeout 30 runuser -u "$user" -- env "${session_env[@]}" "$@"; }
+    call() { as_user dbus-send --session --print-reply=literal --dest="$1" "$2" "$3" "${@:4}"; }
+
+    # A larger screen if the virtual display offers one (default VGA: up to 1920x1200).
+    if command -v kscreen-doctor >/dev/null; then
+        local mode
+        mode=$(as_user kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+for out in json.load(sys.stdin).get("outputs", []):
+    if not out.get("enabled"):
+        continue
+    for want in ((1920, 1080), (1600, 900)):
+        for m in out.get("modes", []):
+            size = m.get("size", {})
+            if (size.get("width"), size.get("height")) == want:
+                print("output.%s.mode.%s" % (out["name"], m["id"]))
+                sys.exit()
+' 2>/dev/null)
+        [ -n "$mode" ] && as_user kscreen-doctor "$mode" >/dev/null 2>&1 && sleep 4
+    fi
+
+    shot desktop
+
+    if call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu >/dev/null 2>&1; then
+        sleep 3
+        shot start-menu
+        call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu >/dev/null 2>&1
+        sleep 1
+    fi
+
+    # Quick settings: through its global shortcut action ("activate widget <id>").
+    local id script
+    script='var p = panels(); for (var i = 0; i < p.length; i++) {
+        var w = p[i].widgets("org.klevix.quicksettings"); if (w.length) { print(w[0].id); break; } }'
+    id=$(call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$script" 2>/dev/null |
+        tr -dc '0-9')
+    if [ -n "$id" ] && call org.kde.kglobalaccel /component/plasmashell \
+        org.kde.kglobalaccel.Component.invokeShortcut "string:activate widget $id" >/dev/null 2>&1; then
+        sleep 3
+        shot quick-settings
+        call org.kde.kglobalaccel /component/plasmashell \
+            org.kde.kglobalaccel.Component.invokeShortcut "string:activate widget $id" >/dev/null 2>&1
+        sleep 1
+    fi
+
+    # The Klevix apps, when installed.
+    local app
+    for app in klevix-center klevix-settings; do
+        command -v "$app" >/dev/null || continue
+        as_user setsid -f "$app" >/dev/null 2>&1 </dev/null
+        sleep 8
+        shot "$app"
+        pkill -u "$user" -x "$app"
+        sleep 1
+    done
+}
+
+screenshots
+printf 'KLEVIX-SHOTS-DONE\n' >"$serial"
 
 systemctl poweroff

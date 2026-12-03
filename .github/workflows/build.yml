@@ -44,17 +44,19 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/klevix-cache
-          key: debian-cache-${{ hashFiles('system/package-lists/*.list') }}-${{ github.run_id }}
-          restore-keys: debian-cache-
+          key: debian-packages-${{ hashFiles('system/package-lists/*.list') }}-${{ github.run_id }}
+          restore-keys: debian-packages-
 
       # live-build's cache lives in the klevix-work volume (it hard-links
-      # packages, so it must share a filesystem with the build tree).
+      # packages, so it must share a filesystem with the build tree). Only the
+      # downloaded .deb files are cached: a cached chroot loses its ownership
+      # and permissions on the way through the Actions cache.
       - name: Restore package cache into the work volume
         run: |
           mkdir -p "$RUNNER_TEMP/klevix-cache"
           docker volume create klevix-work
           docker run --rm -v klevix-work:/work -v "$RUNNER_TEMP/klevix-cache:/src" debian:trixie-slim \
-            sh -c 'mkdir -p /work/cache && cp -a /src/. /work/cache/'
+            sh -c 'mkdir -p /work/cache/live && cp -a /src/. /work/cache/live/ && chown -R root:root /work/cache/live'
 
       - name: Build packages and ISO
         run: build/container.sh make iso
@@ -63,7 +65,7 @@ jobs:
         if: always()
         run: |
           docker run --rm -v klevix-work:/work -v "$RUNNER_TEMP/klevix-cache:/dst" debian:trixie-slim \
-            sh -c 'rm -rf /dst/* && cp -a /work/cache/. /dst/ && chmod -R a+rwX /dst'
+            sh -c 'rm -rf /dst/* && cp -a /work/cache/live/packages.* /dst/ 2>/dev/null; chmod -R a+rwX /dst'
 
       - name: ISO size
         run: |

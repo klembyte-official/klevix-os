@@ -8,6 +8,9 @@ menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 fixed=Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+# Konsole is not installed: "Open terminal here" (Dolphin F4 and others) uses WezTerm.
+TerminalApplication=wezterm
+TerminalService=org.wezfurlong.wezterm.desktop
 
 [WM]
 activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

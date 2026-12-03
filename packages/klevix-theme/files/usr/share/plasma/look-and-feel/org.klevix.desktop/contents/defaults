@@ -17,7 +17,8 @@ cursorTheme=breeze_cursors
 library=org.kde.breeze
 theme=Breeze
 
-[KSplash]
+[ksplashrc][KSplash]
+Engine=none
 Theme=None
 
 [Wallpaper]

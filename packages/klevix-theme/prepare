@@ -2,19 +2,39 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Run by build/packages.sh in a copy of this directory: render the wallpaper
 # and login backgrounds from the logo library (the logo files are embedded
-# unchanged on a Night background).
+# unchanged; the light around them is plain SVG gradients, see compose.py).
 set -e
 branding="$KLEVIX_ROOT/desktop/branding"
 compose="$KLEVIX_ROOT/build/branding/compose.py"
-images=files/usr/share/wallpapers/Klevix/contents/images
-mkdir -p "$images" files/usr/share/sddm/themes/klevix build
+wallpaper=files/usr/share/wallpapers/Klevix/contents
+sddm=files/usr/share/sddm/themes/klevix
+mkdir -p "$wallpaper/images" "$wallpaper/images_dark" "$sddm" build
+
+# Night with a soft Ember glow and horizon under the logo, a cool lift at the
+# top, a vignette and fine grain against banding. Plasma shows images_dark/
+# with a dark colour scheme (the default) and images/ with a light one.
+dark="--glow 0.32 --vignette 0.6 --rays 0.04 --grain 0.018"
+light="--background #F5F7FB --glow 0.18 --vignette 0.3 --grain 0.015"
 for size in 1920x1080 2560x1440 3840x2160; do
     w=${size%x*}
     h=${size#*x}
-    python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$images/$size.png" "$w" "$h" --logo-width 0.16
+    # shellcheck disable=SC2086 # the option lists are meant to split
+    python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$wallpaper/images_dark/$size.png" \
+        "$w" "$h" --logo-width 0.16 $dark
+    # shellcheck disable=SC2086
+    python3 "$compose" "$branding/svg/klevix-logo-stacked-on-light.svg" "$wallpaper/images/$size.png" \
+        "$w" "$h" --logo-width 0.16 $light
 done
-python3 "$compose" "$branding/svg/klevix-mark.svg" "$images/../screenshot.png" 400 250 --logo-width 0.22
-cp "$branding/svg/klevix-logo-stacked-on-dark.svg" "$branding/svg/klevix-mark.svg" files/usr/share/sddm/themes/klevix/
+# shellcheck disable=SC2086
+python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$wallpaper/screenshot.png" 400 225 \
+    --logo-width 0.16 $dark
+
+# Login screen: the same light without the logo, which Main.qml draws at the
+# spot the light was composed for (centred, 12 % of the width, at 30 % height).
+# shellcheck disable=SC2086
+python3 "$compose" "$branding/svg/klevix-logo-stacked-on-dark.svg" "$sddm/background.png" 2560 1440 \
+    --logo-width 0.12 --y 0.3 --no-logo $dark
+cp "$branding/svg/klevix-logo-stacked-on-dark.svg" "$branding/svg/klevix-mark.svg" "$sddm/"
 
 # KDE reads colours from kdeglobals itself; the scheme name alone changes
 # nothing. Put the Klevix Dark colours into the shipped defaults.

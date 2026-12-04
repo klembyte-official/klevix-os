@@ -32,6 +32,9 @@
 #   3. The Klevix splash after signing in: a splash engine or theme the user's
 #      configuration or kdedefaults carries (KDE's) is dropped, so the Klevix
 #      default applies. The changed files are copied to backup-3 first.
+#   4. Remote desktop set up before the Klevix KRdp (sign-in with the user's
+#      own password): its separate accounts are dropped (backup-4) and KRdp
+#      may control the desktop without a prompt on the computer's screen.
 
 klevix_desktop_strip() {
     # stdin: a KDE config file; $1: "group key|key;group key;..." (anchored
@@ -54,7 +57,7 @@ klevix_desktop_strip() {
 }
 
 klevix_desktop_migrate() {
-    KLEVIX_DESKTOP_MIGRATION=3
+    KLEVIX_DESKTOP_MIGRATION=4
     kdm_config=${XDG_CONFIG_HOME:-$HOME/.config}
     kdm_state=${XDG_STATE_HOME:-$HOME/.local/state}/klevix
     kdm_have=0
@@ -129,6 +132,25 @@ klevix_desktop_migrate() {
                     <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
                 mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
         done
+    fi
+
+    # 4: remote desktop turned on before the Klevix KRdp. Sign-in is now the
+    # user's own password (no separate accounts, so KRdp never opens the
+    # keyring), and KRdp may control the desktop without asking on screen,
+    # as `klevix remote-desktop on` sets it up.
+    kdm_file=krdpserverrc
+    if [ "$kdm_have" -lt 4 ] && [ -f "$kdm_config/$kdm_file" ] &&
+        grep -q '^Autostart=true' "$kdm_config/$kdm_file"; then
+        kdm_backup=$kdm_state/backup-4
+        if [ ! -e "$kdm_backup/$kdm_file" ] && grep -q '^Users=' "$kdm_config/$kdm_file"; then
+            mkdir -p "$kdm_backup" && cp -p "$kdm_config/$kdm_file" "$kdm_backup/$kdm_file" &&
+                klevix_desktop_strip "General Users" \
+                    <"$kdm_backup/$kdm_file" >"$kdm_config/$kdm_file.klevix-new" &&
+                mv -f "$kdm_config/$kdm_file.klevix-new" "$kdm_config/$kdm_file"
+        fi
+        if command -v flatpak >/dev/null 2>&1; then
+            timeout 5 flatpak permission-set kde-authorized remote-desktop org.kde.krdpserver yes || true
+        fi
     fi
 }
 

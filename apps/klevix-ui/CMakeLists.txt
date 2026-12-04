@@ -27,7 +27,6 @@ qt_add_qml_module(klevixui
         src/systemstats.h src/systemstats.cpp
         src/api.h src/api.cpp
         src/verifieddownload.h src/verifieddownload.cpp
-        src/remotelogin.h src/remotelogin.cpp
     QML_FILES
         qml/Theme.qml
         qml/AppWindow.qml

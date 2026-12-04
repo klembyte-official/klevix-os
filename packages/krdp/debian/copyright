@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: krdp
+Source: https://invent.kde.org/plasma/krdp
+Comment: KRdp 6.3.5 from download.kde.org with Debian's patches
+ (salsa.debian.org/qt-kde-team/kde/krdp, tag debian/6.3.5-1) and the Klevix
+ sign-in patch (patches/klevix-tls-pam-sign-in.patch). The full upstream
+ licence list is in the source (LICENSES/ and the SPDX headers).
+
+Files: *
+Copyright: 2020-2023 Aleix Pol Gonzalez <aleixpol@kde.org>
+           2023-2024 Arjen Hiemstra <ahiemstra@heimr.nl>
+           2024 Akseli Lahtinen <akselmo@akselmo.dev>
+License: LGPL-2.1-only or LGPL-3.0-only or LicenseRef-KDE-Accepted-LGPL; parts
+ GPL-2.0-or-later (src/RdpConnection.cpp and others), BSD-2-Clause and CC0-1.0
+ (build files). The binary package as a whole is distributed under GPL-3.0 or
+ later, which all of these allow.
+
+Files: debian/* prepare patches/*
+Copyright: 2026 Klembyte
+License: GPL-3.0-or-later
+ On Debian systems, the full text of the GPL is in
+ /usr/share/common-licenses/GPL-3.

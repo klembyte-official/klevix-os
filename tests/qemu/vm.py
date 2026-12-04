@@ -47,6 +47,8 @@ class VMConfig:
     vars_file: Path | None = None  # keep UEFI variables across boots
     extra_args: list[str] = field(default_factory=list)
     qmp: bool = False  # a QMP socket for screenshots (VM.screenshot)
+    # Host ports forwarded into the guest, e.g. ["tcp:127.0.0.1:13389-:3389"].
+    hostfwd: list[str] = field(default_factory=list)
 
 
 def kvm_available() -> bool:
@@ -95,7 +97,8 @@ class VM:
         if cfg.qmp:
             # Host side only: the guest sees no difference.
             cmd += ["-qmp", f"unix:{self.qmp_path},server=on,wait=off"]
-        cmd += ["-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0"]
+        netdev = "user,id=net0" + "".join(f",hostfwd={rule}" for rule in cfg.hostfwd)
+        cmd += ["-netdev", netdev, "-device", "virtio-net-pci,netdev=net0"]
 
         if cfg.firmware.startswith("uefi"):
             code, template = find_ovmf(cfg.firmware)

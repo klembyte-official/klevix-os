@@ -1,0 +1,6 @@
+# Klevix: remote desktop (RDP) sign-in with your own password. KRdp runs as
+# you and checks only your own account (pam_unix through unix_chkpwd). A
+# wrong password waits two seconds before the next try.
+auth       optional   pam_faildelay.so  delay=2000000
+@include common-auth
+@include common-account

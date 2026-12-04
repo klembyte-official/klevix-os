@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Run by build/packages.sh in a copy of this directory: KDE's RDP server as
+# Debian 13 ships it (KRdp 6.3.5 with Debian's patches, among them FreeRDP 3
+# support), plus the Klevix sign-in patch (patches/): TLS with the user's own
+# password checked by PAM instead of NTLM, which the Windows Remote Desktop
+# client fails with. Both downloads are pinned by checksum.
+set -e
+version=6.3.5
+upstream_sha256=6a575a16dcc53896df0c821de3dd49340f1e23c061cfb528b6bc7e3499ffc2e6
+debian_tag=debian/6.3.5-1
+debian_sha256=a133fbcdd76f9070cc1237391690fa8840154e8e8748c961249343d8dec4c20d
+cache=/var/tmp/klevix-build/cache/upstream
+mkdir -p "$cache"
+
+fetch() { # url file sha256
+    if [ ! -f "$cache/$2" ]; then
+        curl -fsSL -o "$cache/$2.tmp" "$1"
+        mv "$cache/$2.tmp" "$cache/$2"
+    fi
+    echo "$3  $cache/$2" | sha256sum -c --quiet
+}
+fetch "https://download.kde.org/stable/plasma/$version/krdp-$version.tar.xz" "krdp-$version.tar.xz" "$upstream_sha256"
+fetch "https://salsa.debian.org/qt-kde-team/kde/krdp/-/archive/$debian_tag/krdp-debian-$version-1.tar.gz" \
+    "krdp-debian-$version-1.tar.gz" "$debian_sha256"
+
+mkdir -p upstream debian-upstream
+tar -xJf "$cache/krdp-$version.tar.xz" -C upstream --strip-components=1
+tar -xzf "$cache/krdp-debian-$version-1.tar.gz" -C debian-upstream --strip-components=1
+while read -r patch; do
+    case "$patch" in "" | "#"*) continue ;; esac
+    patch -d upstream -p1 -s <"debian-upstream/debian/patches/$patch"
+done <debian-upstream/debian/patches/series
+for patch in patches/*.patch; do
+    patch -d upstream -p1 -s <"$patch"
+done
+rm -rf debian-upstream

@@ -3,7 +3,8 @@ instead of NTLM (NLA), which the Windows Remote Desktop client fails with.
 The approach of KRdp 6.5, backported to 6.3.5. Also fixes a black
 picture: stop() on an encoder that never ran left it unable to start
 (kpipewire 6.3); the encoder now starts as soon as the portal stream is
-ready, and its errors are logged. GPL-3.0-or-later (Klevix
+ready, and its errors are logged; and no portal restore token (with one,
+the portal never starts the session; Klevix allows KRdp without a prompt). GPL-3.0-or-later (Klevix
 changes), Copyright (C) 2026 Klembyte.
 
 diff --git a/src/AbstractSession.cpp b/src/AbstractSession.cpp
@@ -82,10 +83,26 @@ index 954074e..4aae7a9 100644
  
  set_target_properties(KRdp PROPERTIES
 diff --git a/src/PortalSession.cpp b/src/PortalSession.cpp
-index e5145bd..24f3b71 100644
+index e5145bd..51d3c72 100644
 --- a/src/PortalSession.cpp
 +++ b/src/PortalSession.cpp
-@@ -287,6 +287,7 @@ void KRdp::PortalSession::onSessionStarted(uint code, const QVariantMap &result)
+@@ -212,9 +212,12 @@ void PortalSession::onCreateSession(uint code, const QVariantMap &result)
+         restoreToken = restorationGroup.readEntry(QStringLiteral("restorationToken"));
+     } // end compat
+ 
+-    if (!restoreToken.isEmpty()) {
+-        parameters[QStringLiteral("restore_token")] = restoreToken;
+-    }
++    // Klevix: no restore token. With one, xdg-desktop-portal-kde 6.3 never
++    // answers SelectDevices, so the session never starts (no picture). The
++    // token only spares the "allow remote control?" question, which Klevix
++    // turns off for KRdp (`klevix remote-desktop on`, the "kde-authorized"
++    // permission) anyway.
++    Q_UNUSED(restoreToken);
+ 
+     new PortalRequest(d->remoteInterface->SelectDevices(d->sessionPath, parameters), this, &PortalSession::onDevicesSelected);
+ }
+@@ -287,6 +290,7 @@ void KRdp::PortalSession::onSessionStarted(uint code, const QVariantMap &result)
                  setActiveStream(0);
              }
              auto stream = streams.at(activeStream() >= 0 ? activeStream() : 0);

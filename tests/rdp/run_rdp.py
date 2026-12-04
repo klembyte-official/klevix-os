@@ -15,7 +15,7 @@ drawing into Xvfb:
    Windows client does,
 3. the client shows the desktop (a screenshot of the client, checked for more
    than a blank screen), without anyone answering a prompt on the guest,
-4. after disconnecting, signing in again works and shows the desktop again.
+4. after disconnecting, signing in again (twice) works and shows the desktop.
 
 Writes rdp.json, the client and guest screenshots and the logs to --out, and
 the result to the GitHub job summary. Exit status 1: a check failed.
@@ -147,11 +147,12 @@ def main() -> int:
             disconnect()
             time.sleep(8)
 
-            # 4. Again, after the first session closed.
-            connect(PASSWORD, "", "client-again.log")
-            signed_in_with_desktop(vm, checks, notes, "again")
-            disconnect()
-            time.sleep(5)
+            # 4. Again, twice, after the earlier sessions closed.
+            for label in ("again", "third"):
+                connect(PASSWORD, "", f"client-{label}.log")
+                signed_in_with_desktop(vm, checks, notes, label)
+                disconnect()
+                time.sleep(8)
 
             checks["no_prompt_on_guest"] = "Permission not granted" not in vm.output
             checks["portal_did_not_crash"] = "xdg-desktop-portal-kde' crashing" not in vm.output

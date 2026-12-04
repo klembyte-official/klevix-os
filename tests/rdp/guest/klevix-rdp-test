@@ -38,7 +38,8 @@ journalctl -f -n 0 -o cat _UID="$uid" 2>/dev/null |
     while IFS= read -r line; do say "KLEVIX-RDP-LOG ${line:0:400}"; done &
 
 result=$(SUDO_UID=$uid klevix --json remote-desktop on 2>&1 | tail -n 1)
-say "KLEVIX-RDP-ON ${result:-{\"error\": \"no output\"}}"
+[ -n "$result" ] || result='{"error": "no output"}'
+say "KLEVIX-RDP-ON $result"
 
 for _ in $(seq 60); do
     if ss -ltn | grep -q ':3389 '; then

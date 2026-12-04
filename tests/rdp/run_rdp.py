@@ -6,14 +6,16 @@
 The disk comes from an autoinstall run with --rdp-test (a test user with
 automatic sign-in, like a machine without a screen, and the guest helper that
 turns remote desktop on the way Klevix Settings does). Port 3389 of the guest
-is forwarded to the host. With a real RDP client (FreeRDP 3 under Xvfb):
+is forwarded to the host. The RDP client is Debian 13's FreeRDP 3 (with H.264,
+like the Windows Remote Desktop client) in a container on the host network,
+drawing into Xvfb:
 
 1. a wrong password is refused,
-2. the right password signs in, with the client offering NLA and TLS the way
-   the Windows Remote Desktop client does,
-3. the client shows the desktop (a screenshot of the client window, checked
-   for more than a blank screen), without anyone answering a prompt on the
-   guest's screen.
+2. the right password signs in, the client offering NLA and TLS the way the
+   Windows client does,
+3. the client shows the desktop (a screenshot of the client, checked for more
+   than a blank screen), without anyone answering a prompt on the guest,
+4. after disconnecting, signing in again works and shows the desktop again.
 
 Writes rdp.json, the client and guest screenshots and the logs to --out, and
 the result to the GitHub job summary. Exit status 1: a check failed.
@@ -24,7 +26,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -39,42 +40,65 @@ USER = "klevix-ci"
 PASSWORD = "klevix-ci-password"
 PORT = 13389
 DISPLAY = ":99"
+CONTAINER = "klevix-rdp-client"
+IMAGE = "debian:trixie"
 
 
-def client(password: str, extra: list[str], log: Path) -> subprocess.Popen:
-    """Start the FreeRDP client in the Xvfb display, full window."""
-    cmd = [
-        shutil.which("xfreerdp3") or "xfreerdp3",
-        f"/v:127.0.0.1:{PORT}",
-        f"/u:{USER}",
-        f"/p:{password}",
-        "/cert:ignore",
-        "/size:1280x800",
-        "/log-level:INFO",
-        *extra,
-    ]
-    env = dict(os.environ, DISPLAY=DISPLAY)
-    return subprocess.Popen(cmd, env=env, stdout=log.open("w"), stderr=subprocess.STDOUT)
+def docker(*args: str, check: bool = True, **kwargs) -> subprocess.CompletedProcess:
+    return subprocess.run(["docker", *args], check=check, text=True, **kwargs)
 
 
-def unique_colours(png: Path) -> int:
-    out = subprocess.run(["identify", "-format", "%k", str(png)], capture_output=True, text=True)
-    return int(out.stdout.strip() or 0)
+def in_client(command: str, check: bool = True) -> subprocess.CompletedProcess:
+    """Run a shell command in the client container (with the Xvfb display)."""
+    return docker("exec", "-e", f"DISPLAY={DISPLAY}", CONTAINER, "sh", "-c", command,
+                  check=check, capture_output=True)  # fmt: skip
 
 
-def client_screenshot(png: Path) -> None:
-    xwd = subprocess.run(["xwd", "-root", "-silent", "-display", DISPLAY], capture_output=True, check=True)
-    subprocess.run(["convert", "xwd:-", str(png)], input=xwd.stdout, check=True)
+def start_client_container(out: Path) -> None:
+    docker("rm", "-f", CONTAINER, check=False, capture_output=True)
+    docker("run", "-d", "--rm", "--name", CONTAINER, "--network", "host",
+           "-v", f"{out.resolve()}:/out", IMAGE, "sleep", "infinity", capture_output=True)  # fmt: skip
+    in_client(
+        "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "
+        "--no-install-recommends freerdp3-x11 xvfb x11-apps imagemagick >/dev/null"
+    )
+    docker("exec", "-d", CONTAINER, "Xvfb", DISPLAY, "-screen", "0", "1280x800x24", "-nolisten", "tcp")
+    time.sleep(2)
 
 
-def stop(proc: subprocess.Popen) -> int:
-    if proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-    return proc.wait()
+def connect(password: str, extra: str, log: str) -> None:
+    """Start the FreeRDP client in the background (its log in out/<log>)."""
+    docker("exec", "-d", "-e", f"DISPLAY={DISPLAY}", CONTAINER, "sh", "-c",
+           f"xfreerdp3 /v:127.0.0.1:{PORT} /u:{USER} /p:'{password}' /cert:ignore "
+           f"/size:1280x800 /log-level:INFO {extra} >/out/{log} 2>&1")  # fmt: skip
+
+
+def disconnect() -> None:
+    in_client("pkill -x xfreerdp3; sleep 2; pkill -9 -x xfreerdp3", check=False)
+
+
+def client_running() -> bool:
+    return in_client("pgrep -x xfreerdp3", check=False).returncode == 0
+
+
+def client_screenshot(name: str) -> int:
+    """Screenshot of the client display into out/<name>; its number of colours."""
+    in_client(f"xwd -root -silent | convert xwd:- /out/{name}")
+    colours = in_client(f"identify -format %k /out/{name}").stdout.strip()
+    return int(colours or 0)
+
+
+def signed_in_with_desktop(vm: VM, checks: dict, notes: dict, label: str) -> None:
+    try:
+        vm.expect(r'Signed in: "?' + USER, 90)
+        checks[f"{label}_signed_in"] = True
+    except VMError:
+        checks[f"{label}_signed_in"] = False
+        return
+    time.sleep(25)
+    colours = client_screenshot(f"{label}.png")
+    notes[f"{label}_colours"] = str(colours)
+    checks[f"{label}_desktop_shown"] = client_running() and colours > 64
 
 
 def main() -> int:
@@ -85,9 +109,9 @@ def main() -> int:
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
-    xvfb = subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", "1280x800x24", "-nolisten", "tcp"])
     checks: dict[str, bool] = {}
     notes: dict[str, str] = {}
+    start_client_container(args.out)
     cfg = VMConfig(firmware="uefi", memory_mb=4096, disks=[args.disk], qmp=True,
                    hostfwd=[f"tcp:127.0.0.1:{PORT}-:3389"])  # fmt: skip
     try:
@@ -98,53 +122,44 @@ def main() -> int:
             match = vm.expect(r"KLEVIX-RDP-ON (.*)\n", 900)
             notes["turn_on"] = match.group(1)[:500]
             try:
-                event = json.loads(match.group(1))
+                checks["turned_on"] = json.loads(match.group(1)).get("event") == "done"
             except ValueError:
-                event = {"error": match.group(1)}
-            checks["turned_on"] = event.get("event") == "done"
+                checks["turned_on"] = False
             vm.expect(r"KLEVIX-RDP-READY\n", 120)
-            checks["listening"] = True
 
             # 1. A wrong password is refused.
-            wrong = client("not-the-password", ["/sec:tls"], args.out / "client-wrong.log")
+            connect("not-the-password", "/sec:tls", "client-wrong.log")
             try:
-                vm.expect(r"Sign-in refused for " + USER, 60)
+                vm.expect(r'Sign-in refused for "?' + USER, 60)
                 checks["wrong_password_refused"] = True
             except VMError:
                 checks["wrong_password_refused"] = False
-            stop(wrong)
+            disconnect()
             time.sleep(3)
 
-            # 2. The right password, NLA and TLS offered like the Windows client.
-            right = client(PASSWORD, [], args.out / "client.log")
-            try:
-                vm.expect(r"Signed in: " + USER, 90)
-                checks["signed_in"] = True
-            except VMError:
-                checks["signed_in"] = False
-
-            # 3. The desktop arrives in the client, nobody answered a prompt.
-            time.sleep(25)
-            shot = args.out / "client.png"
-            try:
-                client_screenshot(shot)
-                colours = unique_colours(shot)
-                notes["client_colours"] = str(colours)
-                checks["desktop_shown"] = right.poll() is None and colours > 64
-            except (subprocess.CalledProcessError, ValueError) as exc:
-                notes["client_screenshot"] = str(exc)
-                checks["desktop_shown"] = False
+            # 2 and 3. The right password; NLA and TLS offered like the Windows client.
+            connect(PASSWORD, "", "client.log")
+            signed_in_with_desktop(vm, checks, notes, "first")
             try:
                 vm.screenshot(args.out / "guest.png")
             except (VMError, OSError, ValueError) as exc:
                 notes["guest_screenshot"] = str(exc)
+            disconnect()
+            time.sleep(8)
+
+            # 4. Again, after the first session closed.
+            connect(PASSWORD, "", "client-again.log")
+            signed_in_with_desktop(vm, checks, notes, "again")
+            disconnect()
+            time.sleep(5)
+
             checks["no_prompt_on_guest"] = "Permission not granted" not in vm.output
-            notes["client_exit"] = str(stop(right))
+            checks["portal_did_not_crash"] = "xdg-desktop-portal-kde' crashing" not in vm.output
     except VMError as exc:
         notes["error"] = str(exc)
         print(f"rdp run failed: {exc} (serial log: {args.out / 'rdp.serial.log'})", file=sys.stderr)
     finally:
-        xvfb.terminate()
+        docker("rm", "-f", CONTAINER, check=False, capture_output=True)
 
     ok = bool(checks) and all(checks.values()) and "error" not in notes
     (args.out / "rdp.json").write_text(

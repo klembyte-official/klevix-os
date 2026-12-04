@@ -2,13 +2,12 @@ Klevix: sign in over TLS with your own user name and password (PAM),
 instead of NTLM (NLA), which the Windows Remote Desktop client fails with.
 The approach of KRdp 6.5, backported to 6.3.5. Also fixes a black
 picture: stop() on an encoder that never ran left it unable to start
-(kpipewire 6.3); the encoder now starts as soon as the portal stream is
-ready, and its errors are logged; and no portal restore token (with one,
+(kpipewire 6.3); encoder errors are logged; and no portal restore token (with one,
 the portal never starts the session; Klevix allows KRdp without a prompt). GPL-3.0-or-later (Klevix
 changes), Copyright (C) 2026 Klembyte.
 
 diff --git a/src/AbstractSession.cpp b/src/AbstractSession.cpp
-index 22aa596..4a819f4 100644
+index 22aa596..5a5cf30 100644
 --- a/src/AbstractSession.cpp
 +++ b/src/AbstractSession.cpp
 @@ -7,6 +7,8 @@
@@ -52,24 +51,17 @@ index 22aa596..4a819f4 100644
      }
      return d->encodedStream.get();
  }
-@@ -140,9 +154,14 @@ void AbstractSession::setStarted(bool s)
+@@ -140,6 +154,10 @@ void AbstractSession::setStarted(bool s)
  {
      d->started = s;
      if (s) {
--        if (d->enabled) {
--            d->encodedStream->start();
--        }
-+        // Klevix: start encoding as soon as the screen stream is ready. The
-+        // client's "enabled" request can arrive before or after this point
-+        // (it crosses threads); frames the client is not ready for are
-+        // dropped by VideoStream::queueFrame anyway, so starting early only
-+        // costs a little CPU and never leaves the picture black.
++        // Start encoding only once the client wants the picture (now, or in
++        // setStreamingEnabled later): the first frame is the key frame the
++        // client needs, and a still desktop sends no other.
 +        qCInfo(KRDP) << "Screen stream ready, client wants the picture:" << d->enabled;
-+        d->enabled = true;
-+        d->encodedStream->start();
-         Q_EMIT started();
-     }
- }
+         if (d->enabled) {
+             d->encodedStream->start();
+         }
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index 954074e..4aae7a9 100644
 --- a/src/CMakeLists.txt

@@ -32,9 +32,18 @@ done
 systemctl is-system-running --wait >/dev/null 2>&1 || true
 sleep 15
 
+# The portal's debug output too (it is where a remote session is set up).
+as_user() {
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
+}
+as_user systemctl --user set-environment "QT_LOGGING_RULES=xdp-kde*=true;org.kde.krdp*=true"
+as_user systemctl --user restart plasma-xdg-desktop-portal-kde.service || true
+sleep 3
+
 # Everything the RDP server and the portal log, from now on, to the serial port.
 journalctl -f -n 0 -o cat _UID="$uid" 2>/dev/null |
-    grep --line-buffered -E "krdp|KRdp|freerdp|winpr|remotedesktop|MegaAuth|portal" |
+    grep --line-buffered -E "krdp|KRdp|freerdp|winpr|remotedesktop|MegaAuth|portal|xdp-kde|screencast|pipewire|PipeWire" |
     while IFS= read -r line; do say "KLEVIX-RDP-LOG ${line:0:400}"; done &
 
 result=$(SUDO_UID=$uid klevix --json remote-desktop on 2>&1 | tail -n 1)

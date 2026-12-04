@@ -1,0 +1,197 @@
+Klevix: sign in over TLS with your own user name and password (PAM),
+instead of NTLM (NLA), which the Windows Remote Desktop client fails with.
+The approach of KRdp 6.5, backported to 6.3.5. GPL-3.0-or-later
+(Klevix changes), Copyright (C) 2026 Klembyte.
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 954074e..4aae7a9 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -78,6 +78,7 @@ target_link_libraries(KRdp PUBLIC
+     K::KPipeWire
+     K::KPipeWireRecord
+     XKB::XKB
++    pam
+ )
+ 
+ set_target_properties(KRdp PROPERTIES
+diff --git a/src/RdpConnection.cpp b/src/RdpConnection.cpp
+index 03ab155..fceded7 100644
+--- a/src/RdpConnection.cpp
++++ b/src/RdpConnection.cpp
+@@ -13,6 +13,10 @@
+ #include <optional>
+ 
+ #include <fcntl.h>
++#include <pwd.h>
++#include <security/pam_appl.h>
++#include <string.h>
++#include <unistd.h>
+ 
+ #include <QHostAddress>
+ #include <QStandardPaths>
+@@ -45,6 +49,90 @@ namespace fs = std::filesystem;
+ namespace KRdp
+ {
+ 
++namespace
++{
++
++/**
++ * PAM conversation: answer the password prompt with the password the RDP
++ * client sent (TLS-protected Client Info PDU), the user name prompt with the
++ * user name. Klevix addition, after the approach KRdp 6.5 takes.
++ */
++struct PamCredentials {
++    QByteArray user;
++    QByteArray password;
++};
++
++int pamConversation(int count, const struct pam_message **messages, struct pam_response **responses, void *data)
++{
++    if (count <= 0 || count > PAM_MAX_NUM_MSG) {
++        return PAM_CONV_ERR;
++    }
++    auto credentials = static_cast<PamCredentials *>(data);
++    auto reply = static_cast<struct pam_response *>(calloc(size_t(count), sizeof(struct pam_response)));
++    if (!reply) {
++        return PAM_BUF_ERR;
++    }
++    for (int i = 0; i < count; ++i) {
++        switch (messages[i]->msg_style) {
++        case PAM_PROMPT_ECHO_ON:
++            reply[i].resp = strdup(credentials->user.constData());
++            break;
++        case PAM_PROMPT_ECHO_OFF:
++            reply[i].resp = strdup(credentials->password.constData());
++            break;
++        case PAM_ERROR_MSG:
++        case PAM_TEXT_INFO:
++            break;
++        default:
++            for (int j = 0; j < i; ++j) {
++                if (reply[j].resp) {
++                    explicit_bzero(reply[j].resp, strlen(reply[j].resp));
++                    free(reply[j].resp);
++                }
++            }
++            free(reply);
++            return PAM_CONV_ERR;
++        }
++    }
++    *responses = reply;
++    return PAM_SUCCESS;
++}
++
++/**
++ * Check a user name and password with PAM (service "krdp", see
++ * /etc/pam.d/krdp): the user's own system password.
++ */
++bool pamAuthenticate(const QString &user, const QString &password)
++{
++    PamCredentials credentials{user.toUtf8(), password.toUtf8()};
++    struct pam_conv conversation = {pamConversation, &credentials};
++    pam_handle_t *handle = nullptr;
++    int status = pam_start("krdp", credentials.user.constData(), &conversation, &handle);
++    if (status == PAM_SUCCESS) {
++        status = pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK);
++    }
++    if (status == PAM_SUCCESS) {
++        status = pam_acct_mgmt(handle, PAM_DISALLOW_NULL_AUTHTOK);
++    }
++    if (status != PAM_SUCCESS) {
++        qCWarning(KRDP) << "Sign-in refused for" << user << ":" << (handle ? pam_strerror(handle, status) : "PAM unavailable");
++    }
++    if (handle) {
++        pam_end(handle, status);
++    }
++    explicit_bzero(credentials.password.data(), size_t(credentials.password.size()));
++    return status == PAM_SUCCESS;
++}
++
++/** The login name of the user this server runs for. */
++QString sessionUser()
++{
++    const struct passwd *entry = getpwuid(getuid());
++    return entry ? QString::fromLocal8Bit(entry->pw_name) : QString();
++}
++
++} // namespace
++
+ /**
+  * Create the "sam" file used by FreeRDP for reading username and password
+  * information. It hashes the password in the appropriate format and writes that
+@@ -279,12 +367,6 @@ void RdpConnection::initialize()
+ 
+     auto settings = d->peer->context->settings;
+ 
+-    createSamFile(d->samFile, d->server->users());
+-    if (!freerdp_settings_set_string(settings, FreeRDP_NtlmSamFile, d->samFile.fileName().toUtf8().data())) {
+-        qCWarning(KRDP) << "Failed to set SAM database";
+-        return;
+-    }
+-
+ #ifdef FREERDP3
+     auto certificate = freerdp_certificate_new_from_file(d->server->tlsCertificate().string().data());
+     if (!certificate) {
+@@ -304,12 +386,14 @@ void RdpConnection::initialize()
+     settings->PrivateKeyFile = strdup(d->server->tlsCertificateKey().string().data());
+ #endif
+ 
+-    // Only NTLM Authentication (NLA) security is currently supported. This also
+-    // happens to be the most secure one. It implicitly requires a TLS
+-    // connection so the above certificate is always required.
++    // Klevix: TLS security, and the user name and password the client sends
++    // inside the TLS connection are checked in onPostConnect (PAM for the
++    // user this server runs for, then the configured users). NTLM (NLA)
++    // fails with the Windows Remote Desktop client here; KRdp 6.5 made the
++    // same change.
+     freerdp_settings_set_bool(settings, FreeRDP_RdpSecurity, false);
+-    freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, false);
+-    freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, true);
++    freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, true);
++    freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, false);
+ 
+     freerdp_settings_set_uint32(settings, FreeRDP_OsMajorType, OSMAJORTYPE_UNIX);
+     // PSEUDO_XSERVER is apparently required for things to work properly.
+@@ -466,10 +550,37 @@ bool RdpConnection::onPostConnect()
+ {
+     qCInfo(KRDP) << "New client connected:" << d->peer->hostname << freerdp_peer_os_major_type_string(d->peer) << freerdp_peer_os_minor_type_string(d->peer);
+ 
+-    // Cleanup the temporary file so we don't leak it.
+-    d->samFile.remove();
++    // Klevix: check the credentials from the Client Info PDU.
++    rdpSettings *settings = d->peer->context->settings;
++    const char *rawUser = freerdp_settings_get_string(settings, FreeRDP_Username);
++    const char *rawPassword = freerdp_settings_get_string(settings, FreeRDP_Password);
++    QString username = rawUser ? QString::fromUtf8(rawUser) : QString();
++    const QString password = rawPassword ? QString::fromUtf8(rawPassword) : QString();
++    // "DOMAIN\user" and "user@host" both mean user.
++    if (const auto slash = username.lastIndexOf(QLatin1Char('\\')); slash >= 0) {
++        username = username.mid(slash + 1);
++    }
++    if (const auto at = username.indexOf(QLatin1Char('@')); at > 0) {
++        username = username.left(at);
++    }
++    if (username.isEmpty() || password.isEmpty()) {
++        qCWarning(KRDP) << "Sign-in refused: the client sent no user name or password";
++        return false;
++    }
+ 
+-    return true;
++    if (username == sessionUser() && pamAuthenticate(username, password)) {
++        qCInfo(KRDP) << "Signed in:" << username;
++        return true;
++    }
++    const auto users = d->server->users();
++    for (const auto &user : users) {
++        if (!user.password.isEmpty() && user.name == username && user.password == password) {
++            qCInfo(KRDP) << "Signed in with a remote desktop account:" << username;
++            return true;
++        }
++    }
++    qCWarning(KRDP) << "Sign-in refused for" << username;
++    return false;
+ }
+ 
+ bool RdpConnection::onClose()

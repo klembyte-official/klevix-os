@@ -30,6 +30,10 @@ from .firewall import firewall_active
 PORT = 3389
 LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fe80::/10", "fc00::/7")
 UNIT = "app-org.kde.krdpserver.service"
+# The portal knows KRdp by the app id in its systemd unit name (app-<id>.service).
+APP_ID = "org.kde.krdpserver"
+PERMISSION_TABLE = "kde-authorized"
+PERMISSION_ID = "remote-desktop"
 AUTOLOGIN = Path("/etc/sddm.conf.d/20-klevix-remote-desktop.conf")
 # What Klevix opened in the firewall, readable without root (the firewall rules
 # themselves are not): status uses it to spot remote desktop turned on
@@ -100,6 +104,25 @@ def _config(target: Target, key: str, value: str) -> None:
     proc = _user(target, [tool, "--file", "krdpserverrc", "--group", "General", "--key", key, value])
     if proc.returncode != 0:
         raise Failure(f"could not change the remote desktop setting {key}")
+
+
+def _allow_without_asking(target: Target, allow: bool) -> None:
+    """KDE's portal asks "allow remote control?" on this computer's screen
+    unless the app is in its "kde-authorized" permission table (see
+    xdg-desktop-portal-kde, remotedesktop.cpp). Nobody can answer that
+    question over RDP, so KRdp gets in without it while remote desktop is on."""
+    tool = shutil.which("flatpak")
+    if not tool:
+        if allow:
+            raise Failure("flatpak is missing, so remote control can't be allowed without a prompt")
+        return
+    if allow:
+        cmd = [tool, "permission-set", PERMISSION_TABLE, PERMISSION_ID, APP_ID, "yes"]
+    else:
+        cmd = [tool, "permission-remove", PERMISSION_TABLE, PERMISSION_ID, APP_ID]
+    proc = _user(target, cmd)
+    if allow and proc.returncode != 0:
+        raise Failure(f"could not allow remote control without a prompt: {proc.stderr.strip()}")
 
 
 def _rule(source: str) -> list[str]:
@@ -189,6 +212,37 @@ def _write_state(allowed: list[str], headless: bool) -> None:
         raise Failure(f"could not write {STATE}")
 
 
+# Log lines of the RDP server worth showing: sign-in, security negotiation and
+# errors, not the per-frame noise.
+LOG_KEEP = re.compile(
+    r"password|user|\bsam\b|nla|ntlm|credssp|auth|certificate|listen|nego|tls|logon|error|fail|session", re.I
+)
+LOG_DROP = re.compile(r"nullptr|check file descriptor|transport_check_fds", re.I)
+
+
+def log_lines(text: str, limit: int = 60) -> list[str]:
+    """The interesting lines of `journalctl -o short-iso` output, newest last."""
+    keep = []
+    for line in text.splitlines():
+        if LOG_KEEP.search(line) and not LOG_DROP.search(line):
+            keep.append(line.strip())
+    return keep[-limit:]
+
+
+def _log(target: Target, out: Output) -> int:
+    """The RDP server's recent sign-in attempts and errors (since boot)."""
+    proc = _user(
+        target,
+        ["journalctl", "--user", "-u", UNIT, "-b", "--no-pager", "-o", "short-iso", "-n", "2000"],
+    )
+    lines = log_lines(proc.stdout)
+    if not lines:
+        out.event("log", "No remote desktop connections or errors since this computer started.", lines=[])
+        return EXIT_OK
+    out.event("log", "\n".join(lines), lines=lines)
+    return EXIT_OK
+
+
 def command(args, out: Output) -> int:
     target = _target()
 
@@ -217,10 +271,14 @@ def command(args, out: Output) -> int:
                 out.event("rule", "  " + " ".join(line.split()))
         return EXIT_OK
 
+    if args.state == "log":
+        return _log(target, out)
+
     if args.state == "off":
         _user(target, ["systemctl", "--user", "disable", "--now", UNIT])
         try:
             _config(target, "Autostart", "false")
+            _allow_without_asking(target, False)
             # Rule numbers shift after each delete: remove from the highest down.
             for number in sorted(
                 _rdp_rule_numbers(_root_capture(["ufw", "status", "numbered"])), reverse=True
@@ -244,9 +302,13 @@ def command(args, out: Output) -> int:
     _config(target, "Autostart", "true")
     _config(target, "AutogenerateCertificates", "true")
     _config(target, "ListenPort", str(PORT))
-    # Sign in with your own user name; the password is the one set in Klevix
-    # Settings (stored in your keyring, where KRdp reads it).
-    _config(target, "Users", target.name)
+    # Sign in with your own user name and password: the Klevix KRdp checks
+    # them with PAM. No separate remote desktop accounts, so KRdp never opens
+    # the keyring (which would ask for its password after an automatic sign-in).
+    _config(target, "Users", "")
+    # No "allow remote control?" question on this computer's screen: KDE's
+    # portal lets KRdp in without asking (only KRdp, by its app id).
+    _allow_without_asking(target, True)
     certificate, key = _certificate(target)
     _config(target, "Certificate", str(certificate))
     _config(target, "CertificateKey", str(key))
@@ -285,8 +347,8 @@ def command(args, out: Output) -> int:
         "done",
         "Remote desktop is on, from your local network"
         + (" and " + ", ".join(allowed) if allowed else "")
-        + f".\nSign in as '{target.name}' with the remote sign-in password set in Klevix Settings > "
-        f"Remote desktop, at this computer's address, port {PORT}.",
+        + f".\nConnect to this computer's address, port {PORT}, and sign in as '{target.name}' "
+        "with your own password.",
         allowed=allowed,
         headless=args.headless,
     )

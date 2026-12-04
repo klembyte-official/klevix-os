@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --sourcedirectory=upstream --buildsystem=cmake
+
+# As Debian builds it (FreeRDP 3, no examples).
+override_dh_auto_configure:
+	dh_auto_configure -- -DBUILD_EXAMPLES=OFF -DWITH_FREERDP3=ON -DBUILD_TESTING=OFF
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_auto_test:
+
+override_dh_auto_clean:

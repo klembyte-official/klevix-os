@@ -104,6 +104,22 @@ class RemoteDesktopTests(unittest.TestCase):
         )
         self.assertEqual(_rdp_sources(status), ["192.168.0.0/16", "203.0.113.7", "fe80::/10"])
 
+    def test_log_keeps_sign_in_lines_and_drops_noise(self):
+        from klevix_cli.remote_desktop import log_lines
+
+        journal = (
+            "2026-12-04T00:52:40+01:00 vm krdpserver[7042]: requestPassword: Failed to read password of luciano\n"
+            "2026-12-04T00:52:44+01:00 vm krdpserver[7042]: org.kde.krdp: Unable to check file descriptor\n"
+            "2026-12-04T00:52:45+01:00 vm krdpserver[7042]: qt.core.qobject.connect: invalid nullptr parameter\n"
+            "2026-12-04T00:52:45+01:00 vm krdpserver[7042]: [WARN] server supports only NLA Security\n"
+            "2026-12-04T00:52:45+01:00 vm krdpserver[7042]: frame 12 encoded\n"
+        )
+        lines = log_lines(journal)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("Failed to read password of luciano", lines[0])
+        self.assertIn("only NLA Security", lines[1])
+        self.assertEqual(len(log_lines("x error\n" * 100, limit=60)), 60)
+
 
 class PrivacyTests(unittest.TestCase):
     def test_config_defaults_to_off_and_round_trips(self):

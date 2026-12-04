@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Guest side of the remote desktop test. Installed only on CI test machines
+# (by the autoinstall file of the RDP run), never in a release image.
+#
+# Waits for the desktop of the auto-login user, turns remote desktop on the
+# way Klevix Settings does (`klevix remote-desktop on` as root for that user),
+# waits until the RDP server listens, and prints to the serial console:
+#   KLEVIX-RDP-ON {json}      the command's result
+#   KLEVIX-RDP-READY          the server listens on port 3389
+#   KLEVIX-RDP-LOG <line>     every line the RDP server and the portal log
+# The host then connects with an RDP client and checks what it sees.
+
+set -u
+serial=/dev/ttyS0
+user=klevix-ci
+uid=$(id -u "$user")
+
+say() { printf '%s\n' "$*" >"$serial"; }
+
+waited=0
+until pgrep -u "$uid" -x plasmashell >/dev/null && [ -S "/run/user/$uid/bus" ]; do
+    sleep 1
+    waited=$((waited + 1))
+    if [ "$waited" -gt 300 ]; then
+        say 'KLEVIX-RDP-ON {"error": "desktop did not start"}'
+        exit 1
+    fi
+done
+systemctl is-system-running --wait >/dev/null 2>&1 || true
+sleep 15
+
+# Everything the RDP server and the portal log, from now on, to the serial port.
+journalctl -f -n 0 -o cat _UID="$uid" 2>/dev/null |
+    grep --line-buffered -E "krdp|KRdp|freerdp|winpr|remotedesktop|MegaAuth|portal" |
+    while IFS= read -r line; do say "KLEVIX-RDP-LOG ${line:0:400}"; done &
+
+result=$(SUDO_UID=$uid klevix --json remote-desktop on 2>&1 | tail -n 1)
+say "KLEVIX-RDP-ON ${result:-{\"error\": \"no output\"}}"
+
+for _ in $(seq 60); do
+    if ss -ltn | grep -q ':3389 '; then
+        say "KLEVIX-RDP-READY"
+        break
+    fi
+    sleep 1
+done
+
+# The host powers the machine off when it is done.
+wait

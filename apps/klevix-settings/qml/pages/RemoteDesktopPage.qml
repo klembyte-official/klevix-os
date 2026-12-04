@@ -216,7 +216,7 @@ Page {
         }
         SettingRow {
             title: "Headless mode"
-            description: "For computers without a screen: your desktop starts at boot and locks itself. Your keyring then stays locked until you unlock it once, so remote sign-in may ask for it on the computer's own screen first."
+            description: "For computers without a screen, such as virtual machines: your desktop starts at boot and locks itself; unlock it over remote desktop with your password."
             iconName: "computer-symbolic"
             last: !page.dirty
             KSwitch {
@@ -379,58 +379,66 @@ Page {
 
     SectionLabel { text: "Sign-in" }
 
-    // The password KRdp checks for this user, kept in the keyring. Checked
-    // only once remote desktop is on, so the keyring isn't opened otherwise.
-    property int passwordState: 0 // 0 unknown, 1 set, 2 not set
-    property bool savingPassword: false
+    // The Klevix KRdp checks your own user name and password (PAM), inside
+    // the encrypted connection: no separate remote desktop password.
+    Card {
+        Layout.fillWidth: true
+        implicitWidth: 320
+        implicitHeight: signInRow.implicitHeight + padding * 2
+        padding: 16
 
-    onActiveChanged: if (active && passwordState === 0) RemoteLogin.check(Desktop.userName)
-
-    Connections {
-        target: RemoteLogin
-        function onChecked(user, exists) {
-            if (user === Desktop.userName) page.passwordState = exists ? 1 : 2
-        }
-        function onStored(user, ok, error) {
-            if (user !== Desktop.userName) return
-            page.savingPassword = false
-            if (!ok) {
-                passwordError.text = error
-                return
+        RowLayout {
+            id: signInRow
+            width: parent.width
+            spacing: 14
+            KIcon {
+                name: "system-switch-user-symbolic"
+                size: 20
+                color: Theme.textMuted
             }
-            page.passwordState = 1
-            passwordField.clear()
-            confirmField.clear()
-            Notifier.show("Remote sign-in password saved.", "good")
-            // KRdp reads the password when it starts.
-            if (page.active) restart.start("systemctl", ["--user", "try-restart", "app-org.kde.krdpserver.service"])
+            ColumnLayout {
+                spacing: 2
+                Layout.fillWidth: true
+                Text {
+                    text: "Sign in as “" + Desktop.userName + "” with your own password"
+                    color: Theme.text
+                    font.pixelSize: Theme.textBody
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: "The same user name and password you sign in with here. They travel encrypted, and nothing asks for permission on this computer's screen. The first time, your Remote Desktop app asks you to trust this computer's certificate."
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.textBody - 1
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+            }
         }
     }
 
-    Process { id: restart }
+    // The server's recent sign-in attempts and errors, for when a connection
+    // fails: readable (and selectable) here, no terminal needed.
+    SectionLabel { text: "Connection log" }
 
-    function savePassword() {
-        passwordError.text = ""
-        if (passwordField.text.length < 8) {
-            passwordError.text = "Use a password of at least 8 characters."
-            return
-        }
-        if (passwordField.text !== confirmField.text) {
-            passwordError.text = "The two passwords don't match."
-            return
-        }
-        savingPassword = true
-        RemoteLogin.store(Desktop.userName, passwordField.text)
+    property string logText: ""
+
+    Cli {
+        id: logCli
+        quiet: true
+        onEvent: data => { if (data.event === "log") page.logText = data.message || "" }
+        onFailed: message => page.logText = message
     }
 
     Card {
         Layout.fillWidth: true
         implicitWidth: 320
-        implicitHeight: signInColumn.implicitHeight + padding * 2
+        implicitHeight: logColumn.implicitHeight + padding * 2
         padding: 16
 
         ColumnLayout {
-            id: signInColumn
+            id: logColumn
             width: parent.width
             spacing: 12
 
@@ -438,79 +446,37 @@ Page {
                 spacing: 14
                 Layout.fillWidth: true
                 KIcon {
-                    name: "system-switch-user-symbolic"
+                    name: "view-list-text-symbolic"
                     size: 20
                     color: Theme.textMuted
                 }
-                ColumnLayout {
-                    spacing: 2
+                Text {
+                    text: "Can't connect? The log shows what the remote desktop server saw: sign-in attempts and errors since this computer started."
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.textBody - 1
+                    wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    Text {
-                        text: "Sign in as “" + Desktop.userName + "”"
-                        color: Theme.text
-                        font.pixelSize: Theme.textBody
-                        font.weight: Font.DemiBold
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        text: "Remote desktop uses its own password, so your normal one never travels over the network. Pick a strong one."
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.textBody - 1
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                }
-                Badge {
-                    visible: page.passwordState !== 0
-                    text: page.passwordState === 1 ? "Password set" : "No password yet"
-                    tone: page.passwordState === 1 ? "good" : "warning"
-                }
-            }
-
-            RowLayout {
-                spacing: 10
-                Layout.fillWidth: true
-                KTextField {
-                    id: passwordField
-                    placeholderText: page.passwordState === 1 ? "New password" : "Password"
-                    echoMode: TextInput.Password
-                    iconName: "lock-symbolic"
-                    enabled: !page.savingPassword
-                    Layout.fillWidth: true
-                    Accessible.name: "Remote sign-in password"
-                    onTextChanged: passwordError.text = ""
-                    onAccepted: confirmField.forceActiveFocus()
-                }
-                KTextField {
-                    id: confirmField
-                    placeholderText: "Type it again"
-                    echoMode: TextInput.Password
-                    iconName: "lock-symbolic"
-                    enabled: !page.savingPassword
-                    Layout.fillWidth: true
-                    Accessible.name: "Repeat the remote sign-in password"
-                    onTextChanged: passwordError.text = ""
-                    onAccepted: page.savePassword()
                 }
                 KButton {
-                    kind: "primary"
-                    text: "Save"
-                    busy: page.savingPassword
-                    enabled: !page.savingPassword && passwordField.text.length > 0
-                    onClicked: page.savePassword()
+                    text: page.logText.length ? "Refresh" : "Show connection log"
+                    busy: logCli.running
+                    enabled: !logCli.running
+                    onClicked: logCli.run(["remote-desktop", "log"])
                 }
             }
 
-            Text {
-                id: passwordError
-                visible: text.length > 0
-                color: Theme.bad
-                font.pixelSize: Theme.textBody - 1
-                wrapMode: Text.WordWrap
+            TextEdit {
+                visible: page.logText.length > 0
+                text: page.logText
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.WrapAnywhere
+                color: Theme.text
+                selectionColor: Theme.accent
+                font.family: "DejaVu Sans Mono"
+                font.pixelSize: Theme.textBody - 2
                 Layout.fillWidth: true
-                Accessible.role: Accessible.AlertMessage
-                Accessible.name: text
+                Accessible.name: "Connection log"
             }
         }
     }

@@ -67,14 +67,18 @@ def late_commands(helper: str) -> str:
     )
 
 
-def make_stick(path: Path, budget: bool) -> None:
+def make_stick(path: Path, mode: str) -> None:
     """A 16 MB FAT image with the autoinstall file and one test helper.
 
-    The functional run installs the check service; the budget run installs
-    only the budget probe, so nothing else runs while it measures.
+    The functional run ("check") installs the check service; the budget run
+    installs only the budget probe, so nothing else runs while it measures;
+    the remote desktop run ("rdp") installs the helper that turns RDP on.
     """
-    if budget:
+    budget = mode in ("budget", "rdp")  # a desktop with automatic sign-in
+    if mode == "budget":
         helper, guest = "klevix-budget-probe", HERE.parent / "budget/guest"
+    elif mode == "rdp":
+        helper, guest = "klevix-rdp-test", HERE.parent / "rdp/guest"
     else:
         helper, guest = "klevix-test-check", HERE / "guest"
     late = late_commands(helper)
@@ -87,7 +91,7 @@ def make_stick(path: Path, budget: bool) -> None:
         'ln -sf /dev/null "$TARGET/etc/systemd/system/$t"; done\n'
     )
     if budget:
-        # The budget is measured on the desktop: the test user logs in by itself.
+        # Measured and tested on the desktop: the test user logs in by itself.
         late += (
             '  - mkdir -p "$TARGET/etc/sddm.conf.d" && '
             "printf '[Autologin]\\nUser=klevix-ci\\nSession=plasma\\n' "
@@ -123,6 +127,7 @@ def main() -> int:
     parser.add_argument("--iso", required=True, type=Path)
     parser.add_argument("--disk", required=True, type=Path, help="installed disk image to create")
     parser.add_argument("--budget-probe", action="store_true", help="also install the budget probe")
+    parser.add_argument("--rdp-test", action="store_true", help="also install the remote desktop test helper")
     parser.add_argument("--logs", type=Path, default=Path("out/test"))
     args = parser.parse_args()
 
@@ -135,7 +140,8 @@ def main() -> int:
     )
     stick = args.logs / "autoinstall-stick.img"
     stick.unlink(missing_ok=True)
-    make_stick(stick, args.budget_probe)
+    mode = "budget" if args.budget_probe else "rdp" if args.rdp_test else "check"
+    make_stick(stick, mode)
     vars_file = args.logs / "OVMF_VARS.fd"
     vars_file.unlink(missing_ok=True)
 
@@ -156,8 +162,8 @@ def main() -> int:
             report["installer_seconds"] = int(match.group(2))
             vm.wait_exit(180)
         print(f"Installed in {minutes:.1f} min")
-        if args.budget_probe:
-            # The disk is measured next by tests/budget/run_budget.py.
+        if mode != "check":
+            # The disk is used next by tests/budget/run_budget.py or tests/rdp/run_rdp.py.
             report["ok"] = True
             return 0
 

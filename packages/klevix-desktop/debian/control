@@ -53,7 +53,7 @@ Depends: ${misc:Depends},
  flatpak,
  power-profiles-daemon,
  gamemode,
- krdp,
+ krdp (>= 6.3.5-1+klevix),
  openssl,
  spice-vdagent,
  wezterm

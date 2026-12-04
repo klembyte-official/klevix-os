@@ -1,13 +1,19 @@
 Klevix: sign in over TLS with your own user name and password (PAM),
-instead of NTLM (NLA), which the Windows Remote Desktop client fails with.
-The approach of KRdp 6.5, backported to 6.3.5. Also fixes a black
-picture: stop() on an encoder that never ran left it unable to start
-(kpipewire 6.3); the encoder now starts as soon as the portal stream is
-ready, and its errors are logged. GPL-3.0-or-later (Klevix
-changes), Copyright (C) 2026 Klembyte.
+instead of NTLM (NLA), which the Windows Remote Desktop client fails with;
+the approach of KRdp 6.5, backported to 6.3.5. Plus three fixes for a
+black picture:
+- the portal's answers are listened for before each call (the request
+  path is known from the handle token); answers that came quickly, such as
+  SelectSources, were lost and the session never started;
+- no portal restore token (with one, xdg-desktop-portal-kde 6.3 never
+  answered); Klevix allows KRdp without a prompt instead;
+- stop() is only called on an encoder that runs: on an idle one it left
+  kpipewire 6.3 unable to start it again.
+Encoder errors are logged. GPL-3.0-or-later (Klevix changes),
+Copyright (C) 2026 Klembyte.
 
 diff --git a/src/AbstractSession.cpp b/src/AbstractSession.cpp
-index 22aa596..4a819f4 100644
+index 22aa596..5a5cf30 100644
 --- a/src/AbstractSession.cpp
 +++ b/src/AbstractSession.cpp
 @@ -7,6 +7,8 @@
@@ -51,24 +57,17 @@ index 22aa596..4a819f4 100644
      }
      return d->encodedStream.get();
  }
-@@ -140,9 +154,14 @@ void AbstractSession::setStarted(bool s)
+@@ -140,6 +154,10 @@ void AbstractSession::setStarted(bool s)
  {
      d->started = s;
      if (s) {
--        if (d->enabled) {
--            d->encodedStream->start();
--        }
-+        // Klevix: start encoding as soon as the screen stream is ready. The
-+        // client's "enabled" request can arrive before or after this point
-+        // (it crosses threads); frames the client is not ready for are
-+        // dropped by VideoStream::queueFrame anyway, so starting early only
-+        // costs a little CPU and never leaves the picture black.
++        // Start encoding only once the client wants the picture (now, or in
++        // setStreamingEnabled later): the first frame is the key frame the
++        // client needs, and a still desktop sends no other.
 +        qCInfo(KRDP) << "Screen stream ready, client wants the picture:" << d->enabled;
-+        d->enabled = true;
-+        d->encodedStream->start();
-         Q_EMIT started();
-     }
- }
+         if (d->enabled) {
+             d->encodedStream->start();
+         }
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index 954074e..4aae7a9 100644
 --- a/src/CMakeLists.txt
@@ -82,10 +81,120 @@ index 954074e..4aae7a9 100644
  
  set_target_properties(KRdp PROPERTIES
 diff --git a/src/PortalSession.cpp b/src/PortalSession.cpp
-index e5145bd..24f3b71 100644
+index e5145bd..3a50043 100644
 --- a/src/PortalSession.cpp
 +++ b/src/PortalSession.cpp
-@@ -287,6 +287,7 @@ void KRdp::PortalSession::onSessionStarted(uint code, const QVariantMap &result)
+@@ -59,6 +59,34 @@ void PortalRequest::onStarted(QDBusPendingCallWatcher *watcher)
+     watcher->deleteLater();
+ }
+ 
++void PortalRequest::listen(const QString &handleToken)
++{
++    // ":1.52" -> "1_52"
++    QString sender = QDBusConnection::sessionBus().baseService();
++    if (sender.startsWith(QLatin1Char(':'))) {
++        sender.remove(0, 1);
++    }
++    sender.replace(QLatin1Char('.'), QLatin1Char('_'));
++    m_path = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, handleToken);
++    QDBusConnection::sessionBus().connect(QString{}, m_path, dbusRequestInterface, dbusResponse, this, SLOT(onFinished(uint, QVariantMap)));
++}
++
++void PortalRequest::setCall(const QDBusPendingCall &call)
++{
++    auto watcher = new QDBusPendingCallWatcher(call, this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        QDBusPendingReply<QDBusObjectPath> reply = *watcher;
++        if (reply.isError()) {
++            m_callback(-1, {{QStringLiteral("errorMessage"), reply.error().message()}});
++            deleteLater();
++        } else if (reply.value().path() != m_path) {
++            // A portal that does not use the predicted path (very old ones).
++            QDBusConnection::sessionBus().connect(QString{}, reply.value().path(), dbusRequestInterface, dbusResponse, this, SLOT(onFinished(uint, QVariantMap)));
++        }
++        watcher->deleteLater();
++    });
++}
++
+ void PortalRequest::onFinished(uint code, const QVariantMap &result)
+ {
+     if (m_context) {
+@@ -117,11 +145,13 @@ void PortalSession::start()
+ {
+     qCDebug(KRDP) << "Initializing Freedesktop Portal Session";
+ 
++    const auto token = createHandleToken();
+     auto parameters = QVariantMap{
+-        {QStringLiteral("handle_token"), createHandleToken()},
++        {QStringLiteral("handle_token"), token},
+         {QStringLiteral("session_handle_token"), createHandleToken()},
+     };
+-    new PortalRequest(d->remoteInterface->CreateSession(parameters), this, &PortalSession::onCreateSession);
++    auto request = new PortalRequest(token, this, &PortalSession::onCreateSession);
++    request->setCall(d->remoteInterface->CreateSession(parameters));
+ }
+ 
+ void PortalSession::sendEvent(const std::shared_ptr<QEvent> &event)
+@@ -197,9 +227,10 @@ void PortalSession::onCreateSession(uint code, const QVariantMap &result)
+ 
+     static const uint PermissionsPersistUntilExplicitlyRevoked = 2;
+ 
++    const auto token = createHandleToken();
+     auto parameters = QVariantMap{
+         {QStringLiteral("types"), 7u},
+-        {QStringLiteral("handle_token"), createHandleToken()},
++        {QStringLiteral("handle_token"), token},
+         {QStringLiteral("persist_mode"), PermissionsPersistUntilExplicitlyRevoked},
+     };
+     KConfigGroup restorationGroup = KSharedConfig::openStateConfig()->group(QStringLiteral("General"));
+@@ -212,11 +243,15 @@ void PortalSession::onCreateSession(uint code, const QVariantMap &result)
+         restoreToken = restorationGroup.readEntry(QStringLiteral("restorationToken"));
+     } // end compat
+ 
+-    if (!restoreToken.isEmpty()) {
+-        parameters[QStringLiteral("restore_token")] = restoreToken;
+-    }
++    // Klevix: no restore token. With one, xdg-desktop-portal-kde 6.3 never
++    // answers SelectDevices, so the session never starts (no picture). The
++    // token only spares the "allow remote control?" question, which Klevix
++    // turns off for KRdp (`klevix remote-desktop on`, the "kde-authorized"
++    // permission) anyway.
++    Q_UNUSED(restoreToken);
+ 
+-    new PortalRequest(d->remoteInterface->SelectDevices(d->sessionPath, parameters), this, &PortalSession::onDevicesSelected);
++    auto request = new PortalRequest(token, this, &PortalSession::onDevicesSelected);
++    request->setCall(d->remoteInterface->SelectDevices(d->sessionPath, parameters));
+ }
+ 
+ void PortalSession::onDevicesSelected(uint code, const QVariantMap & /*result*/)
+@@ -235,7 +270,10 @@ void PortalSession::onDevicesSelected(uint code, const QVariantMap & /*result*/)
+                       {QStringLiteral("multiple"), activeStream() >= 0}};
+     }
+ 
+-    new PortalRequest(d->screencastInterface->SelectSources(d->sessionPath, parameters), this, &PortalSession::onSourcesSelected);
++    const auto token = createHandleToken();
++    parameters[QStringLiteral("handle_token")] = token;
++    auto request = new PortalRequest(token, this, &PortalSession::onSourcesSelected);
++    request->setCall(d->screencastInterface->SelectSources(d->sessionPath, parameters));
+ }
+ 
+ void PortalSession::onSourcesSelected(uint code, const QVariantMap & /*result*/)
+@@ -246,10 +284,12 @@ void PortalSession::onSourcesSelected(uint code, const QVariantMap & /*result*/)
+         return;
+     }
+ 
++    const auto token = createHandleToken();
+     auto parameters = QVariantMap{
+-        {QStringLiteral("handle_token"), createHandleToken()},
++        {QStringLiteral("handle_token"), token},
+     };
+-    new PortalRequest(d->remoteInterface->Start(d->sessionPath, QString{}, parameters), this, &PortalSession::onSessionStarted);
++    auto request = new PortalRequest(token, this, &PortalSession::onSessionStarted);
++    request->setCall(d->remoteInterface->Start(d->sessionPath, QString{}, parameters));
+ }
+ 
+ void KRdp::PortalSession::onSessionStarted(uint code, const QVariantMap &result)
+@@ -287,6 +327,7 @@ void KRdp::PortalSession::onSessionStarted(uint code, const QVariantMap &result)
                  setActiveStream(0);
              }
              auto stream = streams.at(activeStream() >= 0 ? activeStream() : 0);
@@ -93,6 +202,43 @@ index e5145bd..24f3b71 100644
  
              setLogicalSize(qdbus_cast<QSize>(stream.map.value(u"size"_qs)));
              auto fd = reply.value();
+diff --git a/src/PortalSession_p.h b/src/PortalSession_p.h
+index efa90cc..c2548b0 100644
+--- a/src/PortalSession_p.h
++++ b/src/PortalSession_p.h
+@@ -47,8 +47,32 @@ public:
+         onStarted(watcher);
+     }
+ 
++    /**
++     * Klevix: listen for the Response before making the call. The request
++     * path is known in advance from the handle token
++     * (/org/freedesktop/portal/desktop/request/SENDER/TOKEN); listening only
++     * after the call returned lost answers that came quickly (SelectSources
++     * answers at once), and the session then never started. Pass the call
++     * with setCall() right after.
++     */
++    template<typename ContextType, typename Callback>
++    PortalRequest(const QString &handleToken, ContextType *context, Callback callback)
++        : m_context(context)
++    {
++        if constexpr (std::is_member_function_pointer<Callback>::value) {
++            m_callback = std::bind(callback, context, std::placeholders::_1, std::placeholders::_2);
++        } else {
++            m_callback = callback;
++        }
++        listen(handleToken);
++    }
++
++    void setCall(const QDBusPendingCall &call);
++
+ private:
++    void listen(const QString &handleToken);
+     void onStarted(QDBusPendingCallWatcher *watcher);
++    QString m_path;
+     Q_SLOT void onFinished(uint code, const QVariantMap &result);
+ 
+     QPointer<QObject> m_context;
 diff --git a/src/RdpConnection.cpp b/src/RdpConnection.cpp
 index 03ab155..fceded7 100644
 --- a/src/RdpConnection.cpp

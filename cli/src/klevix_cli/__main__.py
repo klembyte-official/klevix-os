@@ -353,8 +353,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--accent", metavar="#RRGGBB", help="accent colour, or 'default' for Spark Orange")
     p.add_argument("--lite", choices=["on", "off"], help="lite mode: no blur or animations")
     p.set_defaults(func=theme.command, mode=None)
-    p = sub.add_parser("remote-desktop", help="remote desktop (RDP): on, off or status")
-    p.add_argument("state", choices=["on", "off", "status"])
+    p = sub.add_parser("remote-desktop", help="remote desktop (RDP): on, off, status or log")
+    p.add_argument("state", choices=["on", "off", "status", "log"])
     p.add_argument(
         "--allow",
         metavar="ADDRESS",

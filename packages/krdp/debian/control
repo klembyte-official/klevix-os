@@ -1,0 +1,42 @@
+Source: krdp
+Section: kde
+Priority: optional
+Maintainer: Klembyte <hello@klembyte.com>
+Build-Depends: debhelper-compat (= 13),
+ dh-sequence-kf6,
+ cmake (>= 3.16~),
+ extra-cmake-modules (>= 6.10.0~),
+ freerdp3-dev (>= 3.1~),
+ gettext,
+ libkf6config-dev (>= 6.10.0~),
+ libkf6coreaddons-dev (>= 6.10.0~),
+ libkf6crash-dev (>= 6.10.0~),
+ libkf6dbusaddons-dev (>= 6.10.0~),
+ libkf6i18n-dev (>= 6.10.0~),
+ libkf6kcmutils-dev (>= 6.10.0~),
+ libkf6statusnotifieritem-dev (>= 6.10.0~),
+ libkpipewire-dev (>= 6.3.4~),
+ libpam0g-dev,
+ libwinpr3-dev (>= 3.1~),
+ libxkbcommon-dev,
+ plasma-wayland-protocols,
+ qt6-base-dev (>= 6.7.0~),
+ qt6-base-private-dev (>= 6.6.0+dfsg~),
+ qt6-declarative-dev (>= 6.7.0~),
+ qt6-wayland-dev (>= 6.7.0~),
+ qtkeychain-qt6-dev
+Standards-Version: 4.7.2
+Homepage: https://invent.kde.org/plasma/krdp
+Rules-Requires-Root: no
+
+Package: krdp
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends},
+ libpam-runtime,
+ openssl
+Recommends: systemsettings
+Description: KDE's RDP server, with the Klevix sign-in
+ KDE's remote desktop (RDP) server for Plasma and its settings module, as
+ Debian 13 ships it, plus one Klevix change: you sign in with your own user
+ name and password (checked by PAM, inside the TLS connection) instead of a
+ separate NTLM password, so the Windows Remote Desktop client connects.

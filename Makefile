@@ -8,7 +8,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-SHELL_SCRIPTS := $(shell git ls-files '*.sh' 'tools/git-hooks/*' 'packages/*/prepare' 'packages/*/files/usr/libexec/klevix/*' 'tests/budget/guest/klevix-budget-probe' 'tests/install/guest/klevix-test-check' 'packages/*/files/usr/bin/*' 2>/dev/null)
+SHELL_SCRIPTS := $(shell git ls-files '*.sh' 'tools/git-hooks/*' 'packages/*/prepare' 'packages/*/files/usr/libexec/klevix/*' 'tests/budget/guest/klevix-budget-probe' 'tests/install/guest/klevix-test-check' 'tests/rdp/guest/klevix-rdp-test' 'packages/*/files/usr/bin/*' 2>/dev/null)
 PYTHON_DIRS := tests installer cli
 
 .PHONY: help

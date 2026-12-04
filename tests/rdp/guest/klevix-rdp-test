@@ -1,0 +1,76 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+#
+# Guest side of the remote desktop test. Installed only on CI test machines
+# (by the autoinstall file of the RDP run), never in a release image.
+#
+# Waits for the desktop of the auto-login user, turns remote desktop on the
+# way Klevix Settings does (`klevix remote-desktop on` as root for that user),
+# waits until the RDP server listens, and prints to the serial console:
+#   KLEVIX-RDP-ON {json}      the command's result
+#   KLEVIX-RDP-READY          the server listens on port 3389
+#   KLEVIX-RDP-LOG <line>     every line the RDP server and the portal log
+# The host then connects with an RDP client and checks what it sees.
+
+set -u
+serial=/dev/ttyS0
+user=klevix-ci
+uid=$(id -u "$user")
+
+say() { printf '%s\n' "$*" >"$serial"; }
+
+waited=0
+until pgrep -u "$uid" -x plasmashell >/dev/null && [ -S "/run/user/$uid/bus" ]; do
+    sleep 1
+    waited=$((waited + 1))
+    if [ "$waited" -gt 300 ]; then
+        say 'KLEVIX-RDP-ON {"error": "desktop did not start"}'
+        exit 1
+    fi
+done
+systemctl is-system-running --wait >/dev/null 2>&1 || true
+sleep 15
+
+# The portal's debug output too (it is where a remote session is set up).
+as_user() {
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
+}
+as_user systemctl --user set-environment "QT_LOGGING_RULES=xdp-kde*=true;org.kde.krdp*=true;kpipewire*=true"
+as_user systemctl --user restart plasma-xdg-desktop-portal-kde.service || true
+sleep 3
+
+# Everything the RDP server and the portal log, from now on, to the serial port.
+journalctl -f -n 0 -o cat _UID="$uid" 2>/dev/null |
+    grep --line-buffered -E "krdp|KRdp|freerdp|winpr|remotedesktop|MegaAuth|portal|xdp-kde|screencast|pipewire|PipeWire|pw\.|spa\.|mod\." |
+    while IFS= read -r line; do say "KLEVIX-RDP-LOG ${line:0:400}"; done &
+
+result=$(SUDO_UID=$uid klevix --json remote-desktop on 2>&1 | tail -n 1)
+[ -n "$result" ] || result='{"error": "no output"}'
+say "KLEVIX-RDP-ON $result"
+
+for _ in $(seq 60); do
+    if ss -ltn | grep -q ':3389 '; then
+        say "KLEVIX-RDP-READY"
+        break
+    fi
+    sleep 1
+done
+
+# Every 15 seconds: the PipeWire video nodes and their state, and what the
+# RDP server's encoder is doing (for when no picture arrives).
+while sleep 15; do
+    as_user pw-cli ls Node 2>/dev/null | grep -E "node.name|media.class|object.serial" |
+        tr -s ' \t' ' ' | paste -sd' ' | while IFS= read -r line; do say "KLEVIX-RDP-LOG pw: ${line:0:600}"; done
+    say "KLEVIX-RDP-LOG cpu: $(top -b -n 1 -u "$user" | sed -n '8,12p' | awk '{ print $9 "% " $12 }' | paste -sd' ')"
+    as_user pw-cli ls Client 2>/dev/null | grep -E "application.name|pipewire.access" | tr -s ' \t' ' ' | paste -sd' ' |
+        while IFS= read -r line; do say "KLEVIX-RDP-LOG pw-clients: ${line:0:800}"; done
+    as_user pw-cli ls Link 2>/dev/null | grep -E "link.output.node|link.input.node|link.state" | tr -s ' \t' ' ' | paste -sd' ' |
+        while IFS= read -r line; do say "KLEVIX-RDP-LOG pw-links: ${line:0:800}"; done
+    pid=$(pgrep -u "$uid" -x krdpserver | head -n1)
+    [ -n "$pid" ] && say "KLEVIX-RDP-LOG krdp-env: $(tr '\0' '\n' </proc/"$pid"/environ | grep -E 'QT_LOGGING|KPIPEWIRE|PIPEWIRE' | paste -sd' ')"
+done &
+
+# The host powers the machine off when it is done.
+wait

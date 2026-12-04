@@ -74,8 +74,14 @@ for pkg in "${packages[@]}"; do
     fi
     render "$work"
 
+    # A rebuilt Debian package (krdp) keeps Debian's version with +klevix
+    # added, so it is newer than Debian's and replaces it on update.
+    version=$KLEVIX_DEB_VERSION
+    if [ -f "$work/debian/upstream-version" ]; then
+        version="$(cat "$work/debian/upstream-version")+klevix$KLEVIX_DEB_VERSION"
+    fi
     cat >"$work/debian/changelog" <<EOF
-$pkg ($KLEVIX_DEB_VERSION) $KLEVIX_DEBIAN; urgency=medium
+$pkg ($version) $KLEVIX_DEBIAN; urgency=medium
 
   * Klevix $KLEVIX_VERSION ($KLEVIX_BUILD).
 

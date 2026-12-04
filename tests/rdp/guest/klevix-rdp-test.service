@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test machines only: turns remote desktop on once the desktop is up.
+[Unit]
+Description=Klevix remote desktop test helper (test machines only)
+After=graphical.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/klevix-rdp-test
+StandardOutput=journal
+
+[Install]
+WantedBy=graphical.target

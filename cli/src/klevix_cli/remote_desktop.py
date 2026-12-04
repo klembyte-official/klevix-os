@@ -26,6 +26,7 @@ from pathlib import Path
 
 from .common import EXIT_OK, Failure, Output, capture
 from .firewall import firewall_active
+from .rdp_password import SAM
 
 PORT = 3389
 LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fe80::/10", "fc00::/7")
@@ -199,8 +200,8 @@ def _read_state() -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def _write_state(allowed: list[str], headless: bool) -> None:
-    text = json.dumps({"allowed": allowed, "headless": headless}) + "\n"
+def _write_state(allowed: list[str], headless: bool, user: str) -> None:
+    text = json.dumps({"allowed": allowed, "headless": headless, "user": user}) + "\n"
     if os.geteuid() == 0:
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(text)
@@ -227,6 +228,13 @@ def log_lines(text: str, limit: int = 60) -> list[str]:
         if LOG_KEEP.search(line) and not LOG_DROP.search(line):
             keep.append(line.strip())
     return keep[-limit:]
+
+
+def _windows_ready(target: Target) -> bool:
+    """Whether the Windows client can sign in (NLA): the hash of the user's
+    password is known (written by the PAM hook at the next sign-in on this
+    computer, see rdp_password.py)."""
+    return _user(target, ["test", "-s", str(target.home / SAM)]).returncode == 0
 
 
 def _log(target: Target, out: Output) -> int:
@@ -265,6 +273,8 @@ def command(args, out: Output) -> int:
             # Set up by Klevix (firewall opened); false when turned on elsewhere.
             configured=state is not None,
             firewall=firewall_active(),
+            # Windows' Remote Desktop client can sign in (see _windows_ready).
+            windows_ready=_windows_ready(target),
         )
         for line in rules.splitlines():
             if f"{PORT}/tcp" in line:
@@ -295,6 +305,8 @@ def command(args, out: Output) -> int:
             if AUTOLOGIN.exists():
                 _root(["rm", "-f", str(AUTOLOGIN)], check=False)
             _autostart_file(target).unlink(missing_ok=True)
+            # The password hash for Windows sign-in goes too.
+            _user(target, ["rm", "-f", str(target.home / SAM)])
         out.event("done", "Remote desktop is off, and the firewall closed for it.")
         return EXIT_OK
 
@@ -339,17 +351,25 @@ def command(args, out: Output) -> int:
             _root(["rm", "-f", str(AUTOLOGIN)], check=False)
         _autostart_file(target).unlink(missing_ok=True)
 
-    _write_state(allowed, args.headless)
+    _write_state(allowed, args.headless, target.name)
     # Restart, so a running server picks up the new settings.
     _user(target, ["systemctl", "--user", "enable", UNIT])
     _user(target, ["systemctl", "--user", "restart", UNIT])
+    windows_ready = _windows_ready(target)
     out.event(
         "done",
         "Remote desktop is on, from your local network"
         + (" and " + ", ".join(allowed) if allowed else "")
         + f".\nConnect to this computer's address, port {PORT}, and sign in as '{target.name}' "
-        "with your own password.",
+        "with your own password."
+        + (
+            ""
+            if windows_ready
+            else "\nFor Windows' Remote Desktop Connection: lock the screen and unlock it once "
+            "(or sign out and in), so it can check your password."
+        ),
         allowed=allowed,
         headless=args.headless,
+        windows_ready=windows_ready,
     )
     return EXIT_OK

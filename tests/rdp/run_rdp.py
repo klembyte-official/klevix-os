@@ -10,12 +10,16 @@ is forwarded to the host. The RDP client is Debian 13's FreeRDP 3 (with H.264,
 like the Windows Remote Desktop client) in a container on the host network,
 drawing into Xvfb:
 
-1. a wrong password is refused,
-2. the right password signs in, the client offering NLA and TLS the way the
-   Windows client does,
-3. the client shows the desktop (a screenshot of the client, checked for more
-   than a blank screen), without anyone answering a prompt on the guest,
-4. after disconnecting, signing in again (twice) works and shows the desktop.
+1. after a sign-in on the guest (the helper signs in with sudo, through the
+   real PAM stack), the hash Windows sign-in (NLA) needs is there,
+2. a wrong password is refused, with NLA (as the Windows client signs in)
+   and with TLS,
+3. the right password signs in with NLA, offering NLA and TLS the way the
+   Windows client does, and the client shows the desktop (a screenshot of
+   the client, checked for more than a blank screen), without anyone
+   answering a prompt on the guest,
+4. after disconnecting, signing in again (twice) works and shows the desktop,
+5. TLS sign-in (other RDP apps) works too and shows the desktop.
 
 Writes rdp.json, the client and guest screenshots and the logs to --out, and
 the result to the GitHub job summary. Exit status 1: a check failed.
@@ -88,9 +92,13 @@ def client_screenshot(name: str) -> int:
     return int(colours or 0)
 
 
-def signed_in_with_desktop(vm: VM, checks: dict, notes: dict, label: str) -> None:
+SIGNED_IN_NLA = r'Signed in with Windows sign-in \(NLA\): "?' + USER
+SIGNED_IN_TLS = r'Signed in: "?' + USER
+
+
+def signed_in_with_desktop(vm: VM, checks: dict, notes: dict, label: str, pattern: str) -> None:
     try:
-        vm.expect(r'Signed in: "?' + USER, 90)
+        vm.expect(pattern, 90)
         checks[f"{label}_signed_in"] = True
     except VMError:
         checks[f"{label}_signed_in"] = False
@@ -127,19 +135,38 @@ def main() -> int:
                 checks["turned_on"] = False
             vm.expect(r"KLEVIX-RDP-READY\n", 120)
 
-            # 1. A wrong password is refused.
+            # 1. Windows sign-in is ready after a sign-in on the guest.
+            # Up to the end of the line: the serial output can arrive mid-word.
+            match = vm.expect(r"KLEVIX-RDP-WINDOWS-READY (\w+)\r?\n", 120)
+            checks["windows_sign_in_ready"] = match.group(1) == "yes"
+
+            # 2. A wrong password is refused: with NLA (the client gives up
+            # before the session starts), and with TLS.
+            connect("not-the-password", "", "client-wrong-nla.log")
+            time.sleep(20)
+            wrong = (args.out / "client-wrong-nla.log").read_text(errors="replace")
+            notes["wrong_nla_client"] = " | ".join(
+                line.strip()[-160:] for line in wrong.splitlines() if "ERROR" in line
+            )[:600]
+            checks["wrong_password_refused_nla"] = (
+                not client_running()
+                and "Signed in" not in vm.output
+                and any(e in wrong for e in ("LOGON_FAILURE", "AUTHENTICATION_FAILED", "ACCESS_DENIED"))
+            )
+            disconnect()
+            time.sleep(3)
             connect("not-the-password", "/sec:tls", "client-wrong.log")
             try:
                 vm.expect(r'Sign-in refused for "?' + USER, 60)
-                checks["wrong_password_refused"] = True
+                checks["wrong_password_refused_tls"] = True
             except VMError:
-                checks["wrong_password_refused"] = False
+                checks["wrong_password_refused_tls"] = False
             disconnect()
             time.sleep(3)
 
-            # 2 and 3. The right password; NLA and TLS offered like the Windows client.
+            # 3. The right password; NLA and TLS offered like the Windows client.
             connect(PASSWORD, "", "client.log")
-            signed_in_with_desktop(vm, checks, notes, "first")
+            signed_in_with_desktop(vm, checks, notes, "first", SIGNED_IN_NLA)
             try:
                 vm.screenshot(args.out / "guest.png")
             except (VMError, OSError, ValueError) as exc:
@@ -150,9 +177,15 @@ def main() -> int:
             # 4. Again, twice, after the earlier sessions closed.
             for label in ("again", "third"):
                 connect(PASSWORD, "", f"client-{label}.log")
-                signed_in_with_desktop(vm, checks, notes, label)
+                signed_in_with_desktop(vm, checks, notes, label, SIGNED_IN_NLA)
                 disconnect()
                 time.sleep(8)
+
+            # 5. TLS sign-in, for RDP apps without NLA.
+            connect(PASSWORD, "/sec:tls", "client-tls.log")
+            signed_in_with_desktop(vm, checks, notes, "tls", SIGNED_IN_TLS)
+            disconnect()
+            time.sleep(3)
 
             checks["no_prompt_on_guest"] = "Permission not granted" not in vm.output
             checks["portal_did_not_crash"] = "xdg-desktop-portal-kde' crashing" not in vm.output

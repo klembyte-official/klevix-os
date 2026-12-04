@@ -37,9 +37,12 @@ and uninstalls are reported with `POST /center/installs` when signed in.
 Built: System, Appearance (dark/light, accent, lite mode), Display, Sound,
 Bluetooth, Network and firewall (SSH switch), Remote desktop (wraps
 `klevix remote-desktop`, allowed internet addresses, headless mode, the
-sign-in with your own password over TLS through the Klevix build of KRdp,
-no prompt on the computer's screen, a connection log; tested end to end in
-CI with an RDP client), Power,
+sign-in with your own password through the Klevix build of KRdp: NLA for
+Windows' Remote Desktop Connection, which asks for a password only then (the
+NT hash of your password, kept by a PAM hook at your next sign-in here while
+remote desktop is on), TLS with PAM for other RDP apps; no prompt on the
+computer's screen, a connection log; tested end to end in CI with an RDP
+client), Power,
 Apps, Accounts, Privacy (telemetry and crash reports, both off by default),
 Updates (notify or automatic), Accessibility and About, with search across
 pages. KDE System Settings stays for expert options.

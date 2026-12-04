@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Klembyte
+set -e
+if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+    pam-auth-update --package --remove klevix-remote-desktop
+fi
+#DEBHELPER#

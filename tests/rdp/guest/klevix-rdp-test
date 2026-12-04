@@ -58,6 +58,18 @@ for _ in $(seq 60); do
     sleep 1
 done
 
+# A sign-in on this computer with the password, through the real PAM stack
+# (sudo, common-auth): the Klevix PAM hook then keeps the hash Windows
+# sign-in (NLA) needs. The test user signs in automatically, so nothing did
+# that yet. KLEVIX-RDP-WINDOWS-READY yes|no says whether the hash is there.
+sam="$(getent passwd "$user" | cut -d: -f6)/.local/share/krdpserver/klevix.sam"
+before=no
+[ -s "$sam" ] && before=yes
+say "KLEVIX-RDP-LOG hash before signing in here: $before"
+printf '%s\n' "${KLEVIX_CI_PASSWORD:-klevix-ci-password}" |
+    runuser -u "$user" -- sudo -S -k -p '' true >/dev/null 2>&1 || say "KLEVIX-RDP-LOG sudo sign-in failed"
+if [ -s "$sam" ]; then say "KLEVIX-RDP-WINDOWS-READY yes"; else say "KLEVIX-RDP-WINDOWS-READY no"; fi
+
 # Every 15 seconds: the PipeWire video nodes and their state, and what the
 # RDP server's encoder is doing (for when no picture arrives).
 while sleep 15; do

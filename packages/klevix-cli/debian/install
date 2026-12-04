@@ -1,2 +1,4 @@
 files/usr/bin/klevix usr/bin/
 files/usr/lib/klevix-cli/klevix_cli usr/lib/klevix-cli/
+files/usr/lib/klevix-cli/remote-desktop-password usr/lib/klevix-cli/
+files/usr/share/pam-configs/klevix-remote-desktop usr/share/pam-configs/

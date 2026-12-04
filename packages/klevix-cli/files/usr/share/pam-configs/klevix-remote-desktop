@@ -1,0 +1,6 @@
+Name: Klevix remote desktop: Windows sign-in with your own password
+Default: yes
+Priority: 0
+Auth-Type: Additional
+Auth:
+	optional	pam_exec.so quiet expose_authtok /usr/lib/klevix-cli/remote-desktop-password

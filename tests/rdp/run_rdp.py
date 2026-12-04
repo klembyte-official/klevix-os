@@ -60,7 +60,7 @@ def start_client_container(out: Path) -> None:
            "-v", f"{out.resolve()}:/out", IMAGE, "sleep", "infinity", capture_output=True)  # fmt: skip
     in_client(
         "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "
-        "--no-install-recommends freerdp3-x11 xvfb x11-apps imagemagick >/dev/null"
+        "--no-install-recommends freerdp3-x11 xvfb x11-apps imagemagick procps >/dev/null"
     )
     docker("exec", "-d", CONTAINER, "Xvfb", DISPLAY, "-screen", "0", "1280x800x24", "-nolisten", "tcp")
     time.sleep(2)

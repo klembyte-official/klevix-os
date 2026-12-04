@@ -25,6 +25,9 @@ Page {
     // then the firewall is still closed for it.
     property bool configured: true
     property bool firewallOn: true
+    // Windows' Remote Desktop Connection asks for your password only once
+    // this computer knows it (from your next sign-in here: login, unlock).
+    property bool windowsReady: true
     // The list and headless choice as last applied, to spot unsaved changes.
     property var appliedAllowed: []
     property bool appliedHeadless: false
@@ -129,6 +132,7 @@ Page {
                 page.active = !!data.active
                 page.configured = data.configured !== false
                 page.firewallOn = data.firewall !== false
+                page.windowsReady = data.windows_ready !== false
                 page.known = true
                 // Without the rules (they need root), the addresses Klevix opened.
                 if (!data.rules_known && data.allowed) {
@@ -416,6 +420,32 @@ Page {
                 }
             }
         }
+    }
+
+    // Windows' Remote Desktop Connection only asks for a password when this
+    // computer can check it the Windows way (NLA), which it learns at your
+    // next sign-in here. Until then it connects without one and is turned away.
+    Banner {
+        Layout.fillWidth: true
+        visible: page.known && page.active && !page.windowsReady
+        tone: "warning"
+        title: "One more step for Windows"
+        text: "Lock the screen and unlock it with your password once (or sign out and in). After that, Windows' Remote Desktop Connection asks for your password and signs you in. Other Remote Desktop apps work already."
+        actionText: "Lock the screen"
+        onAction: locker.start("loginctl", ["lock-session"])
+    }
+
+    property Process locker: Process {
+        onFinished: statusTimer.restart()
+    }
+
+    // Check again after unlocking.
+    Timer {
+        id: statusTimer
+        interval: 4000
+        repeat: true
+        running: page.known && page.active && !page.windowsReady && page.visible
+        onTriggered: if (!statusCli.running && !page.busy) statusCli.run(["remote-desktop", "status"])
     }
 
     // The server's recent sign-in attempts and errors, for when a connection

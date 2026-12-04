@@ -13,4 +13,4 @@ override_dh_installsystemd:
 
 override_dh_fixperms:
 	dh_fixperms
-	chmod 0755 debian/klevix-cli/usr/bin/klevix
+	chmod 0755 debian/klevix-cli/usr/bin/klevix debian/klevix-cli/usr/lib/klevix-cli/remote-desktop-password

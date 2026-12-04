@@ -1,7 +1,13 @@
-Klevix: sign in over TLS with your own user name and password (PAM),
-instead of NTLM (NLA), which the Windows Remote Desktop client fails with;
-the approach of KRdp 6.5, backported to 6.3.5. Plus three fixes for a
-black picture:
+Klevix: sign in with your own user name and password, two ways:
+- NLA (NTLM) once the NT hash of the user's password is known
+  (~/.local/share/krdpserver/klevix.sam, kept by the Klevix PAM hook at
+  the next sign-in on the computer, and after a TLS sign-in). The Windows
+  Remote Desktop client asks for a password only for NLA; against a
+  TLS-only server it sends none and the connection ends at once;
+- TLS, the password checked with PAM (the approach of KRdp 6.5,
+  backported to 6.3.5), for clients that send it (FreeRDP and others).
+Extended NLA and RDSTLS are off (not FreeRDP's defaults). Plus three fixes
+for a black picture:
 - the portal's answers are listened for before each call (the request
   path is known from the handle token); answers that came quickly, such as
   SelectSources, were lost and the session never started;
@@ -240,10 +246,10 @@ index efa90cc..c2548b0 100644
  
      QPointer<QObject> m_context;
 diff --git a/src/RdpConnection.cpp b/src/RdpConnection.cpp
-index 03ab155..fceded7 100644
+index 03ab155..f81b616 100644
 --- a/src/RdpConnection.cpp
 +++ b/src/RdpConnection.cpp
-@@ -13,6 +13,10 @@
+@@ -13,8 +13,18 @@
  #include <optional>
  
  #include <fcntl.h>
@@ -252,9 +258,17 @@ index 03ab155..fceded7 100644
 +#include <string.h>
 +#include <unistd.h>
  
++#include <array>
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
  #include <QHostAddress>
++#include <QSaveFile>
  #include <QStandardPaths>
-@@ -45,6 +49,90 @@ namespace fs = std::filesystem;
+ #include <QTcpSocket>
+ #include <QTemporaryFile>
+@@ -45,12 +55,159 @@ namespace fs = std::filesystem;
  namespace KRdp
  {
  
@@ -340,12 +354,111 @@ index 03ab155..fceded7 100644
 +    return entry ? QString::fromLocal8Bit(entry->pw_name) : QString();
 +}
 +
++/**
++ * Klevix: the user's own sign-in for Windows clients. The Windows Remote
++ * Desktop client only asks for a password when the server offers NLA, and
++ * NLA (NTLM) needs the NT hash of the password. Klevix writes it here when
++ * the user signs in on the computer (login, unlock, sudo: the PAM hook
++ * /usr/lib/klevix-cli/remote-desktop-password) while remote desktop is on, and
++ * when a client signs in with the password over TLS. One line per spelling
++ * of the user name: "user:::NTHASH:::". Only the user can read it, and
++ * `klevix remote-desktop off` removes it.
++ */
++QString ownSamPath()
++{
++    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/krdpserver/klevix.sam");
++}
++
++QByteArray readOwnSam()
++{
++    QFile file(ownSamPath());
++    if (!file.open(QIODevice::ReadOnly)) {
++        return {};
++    }
++    return file.readAll().trimmed();
++}
++
++void storeOwnSam(const QString &user, QString password)
++{
++    std::array<uint8_t, 16> hash;
++    QByteArray utf16(reinterpret_cast<const char *>(password.utf16()), password.size() * 2);
++    const bool hashed = NTOWFv1W(reinterpret_cast<LPWSTR>(utf16.data()), UINT32(utf16.size()), hash.data());
++    explicit_bzero(utf16.data(), size_t(utf16.size()));
++    password.fill(QLatin1Char(' '));
++    if (!hashed) {
++        return;
++    }
++    QString hex;
++    for (const auto byte : hash) {
++        hex.append(QStringLiteral("%1").arg(byte, 2, 16, QLatin1Char('0')));
++    }
++    // NTLMv2 ignores the case of the user name, the SAM lookup does not.
++    QStringList names{user, user.toLower(), user.toUpper()};
++    if (!user.isEmpty()) {
++        names.append(user.left(1).toUpper() + user.mid(1).toLower());
++    }
++    names.removeDuplicates();
++    QByteArray data;
++    for (const auto &name : std::as_const(names)) {
++        data.append(QStringLiteral("%1:::%2:::\n").arg(name, hex).toUtf8());
++    }
++    if (data == readOwnSam() + '\n') {
++        return;
++    }
++    QDir().mkpath(QFileInfo(ownSamPath()).path());
++    QSaveFile file(ownSamPath());
++    if (file.open(QIODevice::WriteOnly)) {
++        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
++        file.write(data);
++        if (file.commit()) {
++            qCInfo(KRDP) << "Windows sign-in (NLA) is ready for" << user;
++        }
++    }
++}
++
 +} // namespace
 +
  /**
   * Create the "sam" file used by FreeRDP for reading username and password
   * information. It hashes the password in the appropriate format and writes that
-@@ -279,12 +367,6 @@ void RdpConnection::initialize()
+- * along with the username to the provided temporary file.
++ * along with the username to the provided temporary file. Klevix: plus the
++ * user's own entries (ownSam); returns whether there is any entry.
+  */
+-bool createSamFile(QTemporaryFile &file, const QList<User> &users)
++bool createSamFile(QTemporaryFile &file, const QList<User> &users, const QByteArray &ownSam)
+ {
+     auto runtimePath = fs::path(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation).toStdString());
+ 
+@@ -66,6 +223,9 @@ bool createSamFile(QTemporaryFile &file, const QList<User> &users)
+     QString data;
+ 
+     for (const auto &user : users) {
++        if (user.password.isEmpty()) {
++            continue;
++        }
+         auto username = user.name;
+         auto password = user.password.toUtf8();
+ 
+@@ -80,10 +240,15 @@ bool createSamFile(QTemporaryFile &file, const QList<User> &users)
+         data.append(entry);
+     }
+ 
+-    file.write(data.toUtf8());
++    QByteArray bytes = data.toUtf8();
++    if (!ownSam.isEmpty()) {
++        bytes.append(ownSam);
++        bytes.append('\n');
++    }
++    file.write(bytes);
+     file.close();
+ 
+-    return true;
++    return !bytes.isEmpty();
+ }
+ 
+ /**
+@@ -279,12 +444,6 @@ void RdpConnection::initialize()
  
      auto settings = d->peer->context->settings;
  
@@ -358,35 +471,61 @@ index 03ab155..fceded7 100644
  #ifdef FREERDP3
      auto certificate = freerdp_certificate_new_from_file(d->server->tlsCertificate().string().data());
      if (!certificate) {
-@@ -304,12 +386,14 @@ void RdpConnection::initialize()
+@@ -304,12 +463,30 @@ void RdpConnection::initialize()
      settings->PrivateKeyFile = strdup(d->server->tlsCertificateKey().string().data());
  #endif
  
 -    // Only NTLM Authentication (NLA) security is currently supported. This also
 -    // happens to be the most secure one. It implicitly requires a TLS
 -    // connection so the above certificate is always required.
-+    // Klevix: TLS security, and the user name and password the client sends
-+    // inside the TLS connection are checked in onPostConnect (PAM for the
-+    // user this server runs for, then the configured users). NTLM (NLA)
-+    // fails with the Windows Remote Desktop client here; KRdp 6.5 made the
-+    // same change.
++    // Klevix: two ways to sign in, both with the user's own password.
++    // - NLA (NTLM), offered once the NT hash of the user's password is known
++    //   (ownSamPath). The Windows Remote Desktop client asks for the password
++    //   only for NLA: against a TLS-only server it sends none, and the
++    //   connection ends right after it starts.
++    // - TLS: the user name and password the client sends inside the TLS
++    //   connection are checked with PAM in onPostConnect (other clients,
++    //   such as FreeRDP, send them).
++    // A client that offers both gets NLA.
++    const bool nla = createSamFile(d->samFile, d->server->users(), readOwnSam());
++    if (nla && !freerdp_settings_set_string(settings, FreeRDP_NtlmSamFile, d->samFile.fileName().toUtf8().data())) {
++        qCWarning(KRDP) << "Failed to set SAM database";
++        return;
++    }
++    if (!nla) {
++        qCInfo(KRDP) << "Windows sign-in (NLA) is not ready yet: sign in on this computer once while remote desktop is on";
++    }
      freerdp_settings_set_bool(settings, FreeRDP_RdpSecurity, false);
 -    freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, false);
 -    freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, true);
 +    freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, true);
-+    freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, false);
++    freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, nla);
++    // Not FreeRDP's defaults: extended NLA (which newer FreeRDP prefers over
++    // TLS, and then fails) and RDSTLS are not implemented here.
++    freerdp_settings_set_bool(settings, FreeRDP_ExtSecurity, false);
++    freerdp_settings_set_bool(settings, FreeRDP_RdstlsSecurity, false);
  
      freerdp_settings_set_uint32(settings, FreeRDP_OsMajorType, OSMAJORTYPE_UNIX);
      // PSEUDO_XSERVER is apparently required for things to work properly.
-@@ -466,10 +550,37 @@ bool RdpConnection::onPostConnect()
+@@ -466,10 +643,49 @@ bool RdpConnection::onPostConnect()
  {
      qCInfo(KRDP) << "New client connected:" << d->peer->hostname << freerdp_peer_os_major_type_string(d->peer) << freerdp_peer_os_minor_type_string(d->peer);
  
 -    // Cleanup the temporary file so we don't leak it.
--    d->samFile.remove();
-+    // Klevix: check the credentials from the Client Info PDU.
++    // The SAM file is not needed any more once the connection is set up.
+     d->samFile.remove();
+ 
+-    return true;
 +    rdpSettings *settings = d->peer->context->settings;
 +    const char *rawUser = freerdp_settings_get_string(settings, FreeRDP_Username);
++    // Klevix: NLA was chosen (the setting now says what was negotiated), so
++    // the client already proved the password (NTLM, against the SAM file).
++    if (freerdp_settings_get_bool(settings, FreeRDP_NlaSecurity)) {
++        qCInfo(KRDP) << "Signed in with Windows sign-in (NLA):" << (rawUser ? rawUser : "");
++        return true;
++    }
++
++    // Klevix: TLS: check the credentials from the Client Info PDU.
 +    const char *rawPassword = freerdp_settings_get_string(settings, FreeRDP_Password);
 +    QString username = rawUser ? QString::fromUtf8(rawUser) : QString();
 +    const QString password = rawPassword ? QString::fromUtf8(rawPassword) : QString();
@@ -398,13 +537,14 @@ index 03ab155..fceded7 100644
 +        username = username.left(at);
 +    }
 +    if (username.isEmpty() || password.isEmpty()) {
-+        qCWarning(KRDP) << "Sign-in refused: the client sent no user name or password";
++        qCWarning(KRDP) << "Sign-in refused: the client sent no user name or password"
++                        << "(the Windows client sends them only with Windows sign-in, NLA: sign in on this computer once while remote desktop is on)";
 +        return false;
 +    }
- 
--    return true;
++
 +    if (username == sessionUser() && pamAuthenticate(username, password)) {
 +        qCInfo(KRDP) << "Signed in:" << username;
++        storeOwnSam(username, password);
 +        return true;
 +    }
 +    const auto users = d->server->users();

@@ -1,12 +1,13 @@
 Klevix: sign in over TLS with your own user name and password (PAM),
 instead of NTLM (NLA), which the Windows Remote Desktop client fails with.
-The approach of KRdp 6.5, backported to 6.3.5. Also: the screen encoder
-starts as soon as the portal stream is ready (it could stay off, leaving the
-picture black), and its errors are logged. GPL-3.0-or-later (Klevix
+The approach of KRdp 6.5, backported to 6.3.5. Also fixes a black
+picture: stop() on an encoder that never ran left it unable to start
+(kpipewire 6.3); the encoder now starts as soon as the portal stream is
+ready, and its errors are logged. GPL-3.0-or-later (Klevix
 changes), Copyright (C) 2026 Klembyte.
 
 diff --git a/src/AbstractSession.cpp b/src/AbstractSession.cpp
-index 22aa596..8f416e6 100644
+index 22aa596..4a819f4 100644
 --- a/src/AbstractSession.cpp
 +++ b/src/AbstractSession.cpp
 @@ -7,6 +7,8 @@
@@ -18,7 +19,7 @@ index 22aa596..8f416e6 100644
  namespace KRdp
  {
  
-@@ -87,6 +89,7 @@ bool AbstractSession::streamingEnabled() const
+@@ -87,11 +89,16 @@ bool AbstractSession::streamingEnabled() const
  
  void AbstractSession::setStreamingEnabled(bool enable)
  {
@@ -26,7 +27,17 @@ index 22aa596..8f416e6 100644
      d->enabled = enable;
      if (d->encodedStream) {
          if (enable && d->started) {
-@@ -132,6 +135,13 @@ PipeWireEncodedStream *AbstractSession::stream()
+             d->encodedStream->start();
+-        } else {
++        } else if (!enable && d->encodedStream->state() == PipeWireBaseEncodedStream::Recording) {
++            // Klevix: only stop an encoder that runs. stop() on an idle
++            // encoder leaves it in the "Rendering" state for good (kpipewire
++            // 6.3 with the start()/stop() API), so the later start() did
++            // nothing and the picture stayed black.
+             d->encodedStream->stop();
+         }
+     }
+@@ -132,6 +139,13 @@ PipeWireEncodedStream *AbstractSession::stream()
          if (d->quality) {
              d->encodedStream->setQuality(d->quality.value());
          }
@@ -40,7 +51,7 @@ index 22aa596..8f416e6 100644
      }
      return d->encodedStream.get();
  }
-@@ -140,9 +150,14 @@ void AbstractSession::setStarted(bool s)
+@@ -140,9 +154,14 @@ void AbstractSession::setStarted(bool s)
  {
      d->started = s;
      if (s) {

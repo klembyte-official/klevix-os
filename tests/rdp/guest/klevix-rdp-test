@@ -38,9 +38,6 @@ as_user() {
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
 }
 as_user systemctl --user set-environment "QT_LOGGING_RULES=xdp-kde*=true;org.kde.krdp*=true;kpipewire*=true"
-# Experiment: force KRdp's software encoder (no GPU in the test VM), and
-# PipeWire's own messages of the RDP server (format negotiation, errors).
-as_user systemctl --user set-environment "KPIPEWIRE_FORCE_ENCODER=libx264" "PIPEWIRE_DEBUG=3"
 as_user systemctl --user restart plasma-xdg-desktop-portal-kde.service || true
 sleep 3
 

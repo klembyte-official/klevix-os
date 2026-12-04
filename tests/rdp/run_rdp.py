@@ -70,7 +70,7 @@ def connect(password: str, extra: str, log: str) -> None:
     """Start the FreeRDP client in the background (its log in out/<log>)."""
     docker("exec", "-d", "-e", f"DISPLAY={DISPLAY}", CONTAINER, "sh", "-c",
            f"xfreerdp3 /v:127.0.0.1:{PORT} /u:{USER} /p:'{password}' /cert:ignore "
-           f"/size:1280x800 /log-level:INFO {extra} >/out/{log} 2>&1")  # fmt: skip
+           f"/size:1280x800 -suppress-output /log-level:INFO {extra} >/out/{log} 2>&1")  # fmt: skip
 
 
 def disconnect() -> None:

@@ -136,7 +136,8 @@ def main() -> int:
             vm.expect(r"KLEVIX-RDP-READY\n", 120)
 
             # 1. Windows sign-in is ready after a sign-in on the guest.
-            match = vm.expect(r"KLEVIX-RDP-WINDOWS-READY (\w+)", 120)
+            # Up to the end of the line: the serial output can arrive mid-word.
+            match = vm.expect(r"KLEVIX-RDP-WINDOWS-READY (\w+)\r?\n", 120)
             checks["windows_sign_in_ready"] = match.group(1) == "yes"
 
             # 2. A wrong password is refused: with NLA (the client gives up

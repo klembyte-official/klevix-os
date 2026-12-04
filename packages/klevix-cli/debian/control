@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: klevix-cli
 Architecture: all
-Depends: ${misc:Depends}, python3 (>= 3.11), snapper, btrfs-progs, sudo, pciutils, mokutil, ntfs-3g
+Depends: ${misc:Depends}, python3 (>= 3.11), snapper, btrfs-progs, sudo, pciutils, mokutil, ntfs-3g, libpam-runtime, libpam-modules
 Description: The klevix command
  Keep Klevix up to date and healthy from a terminal: klevix update (with a
  snapshot first), klevix rollback, klevix install, klevix doctor. Klevix Center

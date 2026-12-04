@@ -37,7 +37,7 @@ as_user() {
     runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
 }
-as_user systemctl --user set-environment "QT_LOGGING_RULES=xdp-kde*=true;org.kde.krdp*=true"
+as_user systemctl --user set-environment "QT_LOGGING_RULES=xdp-kde*=true;org.kde.krdp*=true;kpipewire*=true"
 as_user systemctl --user restart plasma-xdg-desktop-portal-kde.service || true
 sleep 3
 
@@ -57,6 +57,14 @@ for _ in $(seq 60); do
     fi
     sleep 1
 done
+
+# Every 15 seconds: the PipeWire video nodes and their state, and what the
+# RDP server's encoder is doing (for when no picture arrives).
+while sleep 15; do
+    as_user pw-cli ls Node 2>/dev/null | grep -E "node.name|media.class|object.serial" |
+        tr -s ' \t' ' ' | paste -sd' ' | while IFS= read -r line; do say "KLEVIX-RDP-LOG pw: ${line:0:600}"; done
+    say "KLEVIX-RDP-LOG cpu: $(top -b -n 1 -u "$user" | sed -n '8,12p' | awk '{ print $9 "% " $12 }' | paste -sd' ')"
+done &
 
 # The host powers the machine off when it is done.
 wait
